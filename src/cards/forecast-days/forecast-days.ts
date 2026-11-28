@@ -10,11 +10,6 @@ import { temperatureColor } from "../weather/palette";
 import { type ForecastDaysConfig, normalizeConfig } from "./config";
 import { type DailyForecast, dayLabel, dayRows, degrees } from "./scale";
 
-/** The range bars stop at the palette's yellow; their colours went live like this on the Wetter page. */
-const WARMEST_BAR_COLOR = 18;
-const barColor = (celsius: number) =>
-	temperatureColor(Math.min(Math.round(celsius), WARMEST_BAR_COLOR));
-
 /** Days on one shared temperature scale (`dayRows`), from HA's daily forecast. */
 export class ForecastDaysCard extends LitElement {
 	static override properties = {
@@ -148,7 +143,7 @@ export class ForecastDaysCard extends LitElement {
 							</span>
 							<span class="low">${degrees(row.low)}</span>
 							<span class="bar">
-								<b style="left: ${row.left.toFixed(1)}%; right: ${row.right.toFixed(1)}%; background: linear-gradient(90deg, ${barColor(row.low)}, ${barColor(row.high)})"></b>
+								<b style="left: ${row.left.toFixed(1)}%; right: ${row.right.toFixed(1)}%; background: linear-gradient(90deg, ${temperatureColor(row.low)}, ${temperatureColor(row.high)})"></b>
 								${row.dot !== undefined ? html`<i class="dot" style="left: ${row.dot.toFixed(1)}%"></i>` : nothing}
 							</span>
 							<span class="high">${degrees(row.high)}</span>

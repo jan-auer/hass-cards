@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import type { HomeAssistant } from "../../ha/types";
+import { temperatureColor } from "../weather/palette";
 import "./forecast-days";
 import type { ForecastDaysCard } from "./forecast-days";
 import type { DailyForecast } from "./scale";
@@ -20,7 +21,10 @@ const FORECAST: DailyForecast[] = [
 	},
 ];
 
-function mockHass(subscriptions: Record<string, unknown>[]): HomeAssistant {
+function mockHass(
+	subscriptions: Record<string, unknown>[],
+	forecast: DailyForecast[] = FORECAST,
+): HomeAssistant {
 	return {
 		states: {
 			"sensor.outdoor": {
@@ -38,9 +42,7 @@ function mockHass(subscriptions: Record<string, unknown>[]): HomeAssistant {
 				message: Record<string, unknown>,
 			) => {
 				subscriptions.push(message);
-				queueMicrotask(() =>
-					callback({ type: "daily", forecast: FORECAST } as T),
-				);
+				queueMicrotask(() => callback({ type: "daily", forecast } as T));
 				return async () => {};
 			},
 		},
@@ -78,5 +80,32 @@ describe("forecast-days-card", () => {
 		expect(rows[0].querySelector(".dot")).not.toBeNull();
 		expect(rows[1].querySelector(".dot")).toBeNull();
 		expect(rows[0].getBoundingClientRect().height).toBe(44);
+	});
+
+	// The bars use HA's whole temperature scale, so a hot day runs into orange.
+	it("colours a hot day's bar up to orange", async () => {
+		card = document.createElement("forecast-days-card") as ForecastDaysCard;
+		card.setConfig({
+			type: "custom:forecast-days-card",
+			entity: "weather.home",
+		});
+		card.hass = mockHass(
+			[],
+			[
+				{
+					datetime: "2026-07-15T00:00:00+02:00",
+					condition: "sunny",
+					temperature: 31,
+					templow: 18,
+				},
+			],
+		);
+		document.body.append(card);
+		await new Promise((resolve) => setTimeout(resolve, 20));
+		await card.updateComplete;
+		const bar = card.shadowRoot?.querySelector(".bar b")?.getAttribute("style");
+		expect(bar).toContain(
+			`linear-gradient(90deg, ${temperatureColor(18)}, ${temperatureColor(31)})`,
+		);
 	});
 });
