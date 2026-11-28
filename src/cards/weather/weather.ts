@@ -28,6 +28,7 @@ import {
 	rainBars,
 	todayRange,
 } from "./history";
+import { temperatureColor } from "./palette";
 
 const REFRESH_MS = 10 * 60_000;
 const PADDING = 12;
@@ -35,6 +36,8 @@ const FULL_TEXT_COLUMN = 160;
 const FULL_GAP = 14;
 /** The card's 1 px border on each side. */
 const BORDERS = 2;
+/** A calm day stays flat: the curve's height covers at least this many degrees. */
+const MIN_SPAN = 8;
 
 /**
  * A weather summary card: temperature, the forecast model's icon, "💧 63 % · ↑13° ↓9°" (the rain rate while it
@@ -237,7 +240,7 @@ export class WeatherSummaryCard extends LitElement {
 						${parts.condition ? weatherIcon(parts.condition, parts.night, 30) : nothing}
 					</div>
 					<div class="line">${line}</div>
-					${parts.curve ? spark(parts.curve, width, 34, { extremes: true, bottom: 0, rainBars: parts.bars }) : html`<div class="spark-placeholder"></div>`}
+					${parts.curve ? spark(parts.curve, width, 34, { extremes: true, bottom: 0, rainBars: parts.bars, color: temperatureColor, minSpan: MIN_SPAN }) : html`<div class="spark-placeholder"></div>`}
 				</div>
 			`;
 		}
@@ -281,6 +284,10 @@ export class WeatherSummaryCard extends LitElement {
 									extremes: false,
 									bottom: 14,
 									rainBars: parts.bars,
+									color: temperatureColor,
+									minSpan: MIN_SPAN,
+									guideLabel: (value) =>
+										`${decimal(value, 0, parts.language)}°`,
 									labels: [
 										{ index: 0, text: "24 h" },
 										{ index: parts.curve.length - 1, text: "jetzt" },
@@ -298,9 +305,6 @@ export class WeatherSummaryCard extends LitElement {
 		weatherIconStyles,
 		css`
 		:host {
-			--_orange: #ff9500;
-			--_curve: var(--_orange);
-			--_curve-fill: rgba(255, 149, 0, 0.28);
 			--_rain-text: #1e88e5;
 			--_rain-bar: #30b3ff;
 			display: block;
@@ -308,9 +312,7 @@ export class WeatherSummaryCard extends LitElement {
 			height: 100%;
 		}
 		:host([dark]) {
-			--_orange: #ff9f0a;
 			--_rain-text: #4fb4ff;
-			--_curve-fill: rgba(255, 159, 10, 0.28);
 		}
 		ha-card {
 			display: block;

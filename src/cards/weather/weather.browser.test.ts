@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { HassEntity, HomeAssistant } from "../../ha/types";
 import { CONDITION_WORDS } from "./condition";
+import { temperatureColor } from "./palette";
 import "./weather";
 import type { WeatherSummaryCard } from "./weather";
 
@@ -199,6 +200,37 @@ describe("weather-summary-card", () => {
 		} finally {
 			CONDITION_WORDS.exceptional = word;
 		}
+	});
+
+	// The curve takes HA's temperature colours by height: 12° at its top, 9.5° at its bottom.
+	it("colours the curve by temperature", async () => {
+		await mount(mockHass(false));
+		const id = card.shadowRoot
+			?.querySelector("polyline")
+			?.getAttribute("stroke")
+			?.match(/^url\(#(.+)\)$/)?.[1];
+		const stops = [
+			...(card.shadowRoot?.querySelectorAll(`[id="${id}"] stop`) ?? []),
+		].map((stop) => stop.getAttribute("stop-color"));
+		expect(stops.at(0)).toBe(temperatureColor(12));
+		expect(stops.at(-1)).toBe(temperatureColor(9.5));
+	});
+
+	// Without an axis: faint lines at round values with their labels; the curve's 2.5° swing is drawn at least
+	// 8° tall, so the only round value in view is 10°.
+	it("labels round values at full width", async () => {
+		card = document.createElement("weather-summary-card") as WeatherSummaryCard;
+		card.setConfig({ ...config, layout: "full" });
+		card.hass = mockHass(false);
+		document.body.append(card);
+		await vi.waitFor(() =>
+			expect(card.shadowRoot?.querySelector("polyline")).not.toBeNull(),
+		);
+		await card.updateComplete;
+		const labels = [
+			...(card.shadowRoot?.querySelectorAll(".guide-label") ?? []),
+		].map((label) => label.textContent);
+		expect(labels).toEqual(["10°"]);
 	});
 
 	it("rings the now dot in the card's background, whatever the theme", async () => {

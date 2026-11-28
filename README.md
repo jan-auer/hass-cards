@@ -10,7 +10,7 @@ In HACS, add `https://github.com/jan-auer/hass-cards` as a custom repository of 
 
 ### Weather
 
-Current temperature, humidity and conditions with today's temperature curve.
+Current temperature, humidity and conditions with today's temperature curve in HA's temperature colours.
 
 ![Weather card](images/weather-light.png)
 
