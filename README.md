@@ -175,6 +175,20 @@ features:
     commands: [start_pause, return_home]
 ```
 
+### Message
+
+A text field with a send button that hands the text straight to a script, for example a spoken announcement. Tap the button or the keyboard's send key.
+
+```yaml
+type: custom:message-card
+script: script.announce
+label: Nachricht
+icon: mdi:message-text-outline # optional
+button: Senden
+button_icon: mdi:send # optional
+field: message # the script variable that gets the text
+```
+
 ### Room controls (card feature)
 
 A room's row of buttons, up to four slots, on cards about an area: the room tile and HA's area card.

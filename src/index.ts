@@ -11,6 +11,7 @@ import "./cards/forecast-days/forecast-days";
 import "./cards/rain/rain";
 import "./cards/wind/wind-card";
 import "./cards/upcoming-pickups/upcoming-pickups";
+import "./cards/message/message";
 import { installSelectOnFocus } from "./behaviours/select-on-focus";
 
 installSelectOnFocus(document);
