@@ -13,7 +13,7 @@ export interface SparkOptions {
 	color: (value: number) => string;
 	/** The height covers at least this span of values, so a calm stretch stays flat. */
 	minSpan: number;
-	/** Faint lines at round values (`guideValues`), each labelled on the right with this text. */
+	/** Faint lines at round values (`guideValues`), each labelled with this text at its right end, inside the curve's box. */
 	guideLabel?: (value: number) => string;
 }
 
@@ -21,8 +21,9 @@ export interface SparkOptions {
 const PAD = 3;
 /** Top inset with guide lines, so the top label stays inside the box. */
 const GUIDE_TOP = 6;
-/** Room on the right for the guide labels. */
-const GUIDE_LABELS = 22;
+/** Width of one label character (9.5 px tabular figures) and the space between a guide line and its label. */
+const LABEL_CHAR = 5.3;
+const LABEL_GAP = 3;
 /** Colour stops along the line's height. */
 const LINE_STOPS = 8;
 /** Steps of the fill's fade. */
@@ -63,7 +64,7 @@ export function guideValues(low: number, high: number): number[] {
 /**
  * The 24 h curve: a 1.8 px line coloured by height over a soft fill in the same colours, optional high/low
  * dots, a ringed "now" dot, rain bars behind it, optional guide lines at round values (the zero line dashed
- * in its own colour). The fill is a CSS gradient clipped to the curve; the line's gradient is an SVG gradient
+ * in its own colour) labelled at their right end over the curve. The fill is a CSS gradient clipped to the curve; the line's gradient is an SVG gradient
  * with an id unique to this drawing, as HA's own graphs do.
  */
 export function spark(
@@ -75,7 +76,7 @@ export function spark(
 	const pad = PAD;
 	const guided = options.guideLabel !== undefined;
 	const top = guided ? GUIDE_TOP : pad;
-	const right = guided ? width - GUIDE_LABELS : width - pad;
+	const right = width - pad;
 	const range = curveRange(values, options.minSpan);
 	const low = Math.min(...values);
 	const high = Math.max(...values);
@@ -115,6 +116,12 @@ export function spark(
 		return svg`<stop offset=${share.toFixed(3)} stop-color=${options.color(high + (low - high) * share)}></stop>`;
 	});
 	const gradientId = `spark-line-${++gradientCount}`;
+	const guides = options.guideLabel
+		? guideValues(range.low, range.high).map((value) => ({
+				value,
+				text: options.guideLabel?.(value) ?? "",
+			}))
+		: [];
 	const base = height - options.bottom;
 
 	return html`<div class="spark" style="width: ${width}px; height: ${height}px">
@@ -125,10 +132,10 @@ export function spark(
 			</defs>
 			${
 				guided
-					? guideValues(range.low, range.high).map((value) => {
+					? guides.map(({ value, text }) => {
 							const py = y(value).toFixed(1);
-							return svg`<line class=${value === 0 ? "guide zero" : "guide"} x1=${pad} x2=${right} y1=${py} y2=${py} style=${value === 0 ? `stroke: ${options.color(0)}` : nothing}></line>
-								<text class="label guide-label" x=${width} y=${py} dy="0.34em" text-anchor="end">${options.guideLabel?.(value)}</text>`;
+							const end = right - text.length * LABEL_CHAR - LABEL_GAP;
+							return svg`<line class=${value === 0 ? "guide zero" : "guide"} x1=${pad} x2=${end.toFixed(1)} y1=${py} y2=${py} style=${value === 0 ? `stroke: ${options.color(0)}` : nothing}></line>`;
 						})
 					: null
 			}
@@ -143,6 +150,7 @@ export function spark(
 					: null
 			}
 			<circle class="now" cx=${x(last)} cy=${y(values[last])} r="3" fill=${options.color(values[last])}></circle>
+			${guides.map(({ value, text }) => svg`<text class="label guide-label" x=${right} y=${y(value).toFixed(1)} dy="0.34em" text-anchor="end">${text}</text>`)}
 			${
 				options.labels?.map(({ index, text }) => {
 					const anchor =
@@ -190,6 +198,13 @@ export const sparkStyles = css`
 	.spark .guide.zero {
 		stroke-opacity: 0.6;
 		stroke-dasharray: 3 2;
+	}
+	/* Over the curve; an edge in the card's colour keeps a number readable where the curve crosses it */
+	.spark .guide-label {
+		paint-order: stroke;
+		stroke: var(--card-background-color, #fff);
+		stroke-width: 3px;
+		stroke-linejoin: round;
 	}
 	.spark .rain-bar {
 		fill: var(--_rain-bar, #30b3ff);

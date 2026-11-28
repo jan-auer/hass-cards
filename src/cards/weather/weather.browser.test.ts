@@ -231,6 +231,17 @@ describe("weather-summary-card", () => {
 			...(card.shadowRoot?.querySelectorAll(".guide-label") ?? []),
 		].map((label) => label.textContent);
 		expect(labels).toEqual(["10°"]);
+		// The numbers sit inside the curve's box, so the curve keeps the full width.
+		const svg = card.shadowRoot?.querySelector(".spark svg") as SVGSVGElement;
+		const lastX = Number(
+			card.shadowRoot
+				?.querySelector("polyline")
+				?.getAttribute("points")
+				?.split(" ")
+				.at(-1)
+				?.split(",")[0],
+		);
+		expect(lastX).toBe(svg.width.baseVal.value - 3);
 	});
 
 	it("rings the now dot in the card's background, whatever the theme", async () => {
