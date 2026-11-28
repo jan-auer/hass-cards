@@ -1,5 +1,6 @@
 import { css, html, LitElement, nothing } from "lit";
 import { registerCard } from "../../ha/register";
+import { resultAsBoolean, TemplateSubscriptions } from "../../ha/templates";
 import type {
 	CardHelpers,
 	HomeAssistant,
@@ -58,16 +59,51 @@ export class MessageCard extends LitElement {
 		_config: { state: true },
 		_field: { state: true },
 		_empty: { state: true },
+		_enabledResult: { state: true },
 	};
 	declare _config?: MessageConfig;
 	declare _field: "loading" | "ready" | "missing";
 	declare _empty: boolean;
-	hass?: ServiceHass;
+	/** The `enabled` template's last result read as a condition; false until it first renders. */
+	declare _enabledResult: boolean;
+	private _hass?: ServiceHass;
+	private readonly _templates = new TemplateSubscriptions(
+		"message-card",
+		(_key, result) => {
+			this._enabledResult = resultAsBoolean(result);
+		},
+	);
 
 	constructor() {
 		super();
 		this._field = "loading";
 		this._empty = true;
+		this._enabledResult = false;
+	}
+
+	set hass(hass: ServiceHass | undefined) {
+		const previous = this._hass;
+		this._hass = hass;
+		if (previous?.connection !== hass?.connection) this._syncTemplate();
+	}
+
+	get hass(): ServiceHass | undefined {
+		return this._hass;
+	}
+
+	/** Sending is allowed unless an `enabled` template is set and doesn't render true. */
+	private get _allowed(): boolean {
+		return !this._config?.enabled || this._enabledResult;
+	}
+
+	private _syncTemplate(): void {
+		const config = this._config;
+		if (!config || !this.isConnected) return;
+		this._templates.sync(
+			this._hass?.connection,
+			{ enabled: config.enabled },
+			{},
+		);
 	}
 
 	static getStubConfig(hass?: HomeAssistant): Partial<LovelaceCardConfig> {
@@ -79,6 +115,7 @@ export class MessageCard extends LitElement {
 
 	setConfig(config: LovelaceCardConfig): void {
 		this._config = normalizeConfig(config);
+		this._syncTemplate();
 	}
 
 	getCardSize(): number {
@@ -92,6 +129,12 @@ export class MessageCard extends LitElement {
 			loadField().then((ready) => {
 				this._field = ready ? "ready" : "missing";
 			});
+		this._syncTemplate();
+	}
+
+	override disconnectedCallback(): void {
+		super.disconnectedCallback();
+		this._templates.clear();
 	}
 
 	override render() {
@@ -111,7 +154,7 @@ export class MessageCard extends LitElement {
 			>
 				${config.icon ? html`<ha-icon slot="start" icon=${config.icon}></ha-icon>` : nothing}
 			</ha-input>
-			<ha-button ?disabled=${this._empty} @click=${this._send}>
+			<ha-button ?disabled=${this._empty || !this._allowed} @click=${this._send}>
 				${config.button_icon ? html`<ha-icon slot="start" icon=${config.button_icon}></ha-icon>` : nothing}
 				${config.button}
 			</ha-button>
@@ -135,7 +178,8 @@ export class MessageCard extends LitElement {
 	private async _send(): Promise<void> {
 		const input = this._input;
 		const text = input?.value?.trim();
-		if (!input || !text || !this._config || !this.hass) return;
+		if (!input || !text || !this._config || !this.hass || !this._allowed)
+			return;
 		const { script, field } = this._config;
 		// Clear at once so a second tap can't send twice; put the text back if the script can't start.
 		input.value = "";

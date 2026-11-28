@@ -187,6 +187,7 @@ icon: mdi:message-text-outline # optional
 button: Senden
 button_icon: mdi:send # optional
 field: message # the script variable that gets the text
+enabled: "{{ is_state('input_boolean.announce', 'on') }}" # optional: sending only works while this is true
 ```
 
 ### Room controls (card feature)

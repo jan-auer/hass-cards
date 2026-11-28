@@ -8,6 +8,19 @@ interface RenderTemplateMessage {
 }
 
 /**
+ * A rendered template read as HA reads a condition (core: helpers/template/helpers.py `result_as_boolean`,
+ * via `cv.boolean`): true, a non-zero number, or "1"/"true"/"yes"/"on"/"enable" in any case. Anything else is false.
+ */
+export function resultAsBoolean(result: unknown): boolean {
+	if (typeof result === "boolean") return result;
+	if (typeof result === "number") return result !== 0;
+	if (typeof result !== "string") return false;
+	return ["1", "true", "yes", "on", "enable"].includes(
+		result.trim().toLowerCase(),
+	);
+}
+
+/**
  * Live Jinja templates through HA's `render_template` subscription (what Mushroom and the markdown card
  * use). HA re-renders whenever an entity the template reads changes. One subscription per key; `sync`
  * subscribes new or changed templates and drops the rest.

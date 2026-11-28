@@ -47,6 +47,12 @@ let callService: Mock<
 		data: Record<string, unknown>,
 	) => Promise<unknown>
 >;
+/** Hands the card a rendered `enabled` template, as HA's `render_template` subscription does. */
+let renderTemplate: ((message: { result: unknown }) => void) | undefined;
+let subscribeMessage: Mock;
+/** Like HA's, the same connection object comes with every new `hass`. */
+let connection: { subscribeMessage: Mock };
+let unsubscribe: Mock<() => Promise<void>>;
 
 beforeEach(() => {
 	window.loadCardHelpers = async () => ({
@@ -54,19 +60,31 @@ beforeEach(() => {
 		createRowElement,
 	});
 	callService = vi.fn(async () => ({}));
+	renderTemplate = undefined;
+	unsubscribe = vi.fn(async () => {});
+	subscribeMessage = vi.fn(
+		async (callback: (message: { result: unknown }) => void) => {
+			renderTemplate = callback;
+			return unsubscribe;
+		},
+	);
+	connection = { subscribeMessage };
 });
 
 afterEach(() => card?.remove());
 
-async function mount(): Promise<FakeField> {
+async function mount(
+	options: Record<string, unknown> = {},
+): Promise<FakeField> {
 	card = document.createElement("message-card") as MessageCard;
 	card.setConfig({
 		type: "custom:message-card",
 		script: "script.durchsage",
 		label: "Nachricht",
 		button: "Senden",
+		...options,
 	});
-	card.hass = { states: {}, callService };
+	card.hass = { states: {}, callService, connection };
 	document.body.append(card);
 	await vi.waitFor(() => {
 		if (!card.shadowRoot?.querySelector("ha-input"))
@@ -92,6 +110,7 @@ describe("message-card", () => {
 		expect(field.getAttribute("label")).toBe("Nachricht");
 		expect(field.getAttribute("enterkeyhint")).toBe("send");
 		expect(sendButton().textContent?.trim()).toBe("Senden");
+		expect(subscribeMessage).not.toHaveBeenCalled();
 	});
 
 	it("hands the text to the script when the button is tapped, then clears and leaves the field", async () => {
@@ -140,5 +159,44 @@ describe("message-card", () => {
 		sendButton().click();
 		await vi.waitFor(() => expect(callService).toHaveBeenCalledTimes(1));
 		await vi.waitFor(() => expect(field.value).toBe("Hallo"));
+	});
+
+	it("sends only while the enabled template renders true", async () => {
+		const field = await mount({ enabled: "{{ is_state('x', 'on') }}" });
+		expect(subscribeMessage).toHaveBeenCalledWith(expect.any(Function), {
+			type: "render_template",
+			template: "{{ is_state('x', 'on') }}",
+			variables: {},
+			strict: false,
+		});
+		await type(field, "Hallo");
+		// Not rendered yet: blocked.
+		expect(sendButton().hasAttribute("disabled")).toBe(true);
+
+		renderTemplate?.({ result: false });
+		await card.updateComplete;
+		expect(sendButton().hasAttribute("disabled")).toBe(true);
+		await type(field, "{Enter}");
+		sendButton().click();
+		expect(callService).not.toHaveBeenCalled();
+		expect(field.value).toBe("Hallo");
+
+		renderTemplate?.({ result: true });
+		await card.updateComplete;
+		expect(sendButton().hasAttribute("disabled")).toBe(false);
+		await type(field, "{Enter}");
+		await vi.waitFor(() => expect(field.value).toBe(""));
+		expect(callService).toHaveBeenCalledWith("script", "turn_on", {
+			entity_id: "script.durchsage",
+			variables: { message: "Hallo" },
+		});
+	});
+
+	it("subscribes once, not on every hass update, and stops once removed", async () => {
+		await mount({ enabled: "{{ true }}" });
+		card.hass = { states: {}, callService, connection };
+		expect(subscribeMessage).toHaveBeenCalledTimes(1);
+		card.remove();
+		await vi.waitFor(() => expect(unsubscribe).toHaveBeenCalledTimes(1));
 	});
 });

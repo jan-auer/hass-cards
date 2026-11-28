@@ -20,6 +20,8 @@ export interface MessageConfig {
 	button_icon?: string;
 	/** The script variable that carries the text. */
 	field: string;
+	/** Jinja template; while it renders false (or hasn't rendered yet), nothing can be sent. */
+	enabled?: string;
 }
 
 export function normalizeConfig(config: LovelaceCardConfig): MessageConfig {
@@ -42,5 +44,6 @@ export function normalizeConfig(config: LovelaceCardConfig): MessageConfig {
 		button: text("button") ?? "Senden",
 		button_icon: text("button_icon"),
 		field: text("field") ?? "message",
+		enabled: text("enabled"),
 	};
 }

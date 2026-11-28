@@ -21,6 +21,7 @@ describe("normalizeConfig", () => {
 				button: "Senden",
 				button_icon: undefined,
 				field: "message",
+				enabled: undefined,
 			},
 		);
 	});
@@ -35,6 +36,7 @@ describe("normalizeConfig", () => {
 				button: "Los",
 				button_icon: "mdi:send",
 				field: "text",
+				enabled: "{{ is_state('input_boolean.durchsage', 'on') }}",
 			}),
 		).toEqual({
 			script: "script.durchsage",
@@ -43,6 +45,7 @@ describe("normalizeConfig", () => {
 			button: "Los",
 			button_icon: "mdi:send",
 			field: "text",
+			enabled: "{{ is_state('input_boolean.durchsage', 'on') }}",
 		});
 	});
 
@@ -53,6 +56,9 @@ describe("normalizeConfig", () => {
 		expect(() => normalizeConfig({ ...base, label: ["a"] })).toThrow(/label/);
 		expect(() => normalizeConfig({ ...base, button_icon: true })).toThrow(
 			/button_icon/,
+		);
+		expect(() => normalizeConfig({ ...base, enabled: true })).toThrow(
+			/enabled/,
 		);
 	});
 });
