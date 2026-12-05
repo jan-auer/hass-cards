@@ -5,39 +5,10 @@ import { stateActive } from "../../ha/state-color";
 import type { LovelaceCardConfig, ServiceHass } from "../../ha/types";
 import { groupLevel, groupMembers, groupMuted, scaledLevels } from "./volume";
 
-/** How a group's rooms show: behind ⌄ (overview) or always below the group slider. */
-export type RoomsMode = "folded" | "open";
-
-export interface GroupVolumeConfig {
-	type: string;
-	rooms: RoomsMode;
-}
-
-// MediaPlayerEntityFeature in HA's frontend (src/data/media-player.ts).
-const VOLUME_SET = 4;
-const VOLUME_MUTE = 8;
-
 /** HA's own volume slider feature, as each room's row (and the whole row for a speaker playing alone). */
 const STOCK_VOLUME = [
 	{ type: "media-player-volume-slider", show_mute_button: true },
 ];
-
-const configForm = {
-	schema: [
-		{
-			name: "rooms",
-			selector: {
-				select: {
-					mode: "dropdown",
-					options: [
-						{ value: "folded", label: "Räume aufklappbar" },
-						{ value: "open", label: "Räume immer offen" },
-					],
-				},
-			},
-		},
-	],
-};
 
 /**
  * A speaker's volume as a card feature (`type: custom:group-volume` in a media player card's `features:`).
@@ -50,7 +21,7 @@ export class GroupVolume extends LitElement {
 		hass: { attribute: false },
 		context: { attribute: false },
 		color: { attribute: false },
-		_config: { state: true },
+		_folded: { state: true },
 		_unfolded: { state: true },
 	};
 
@@ -59,7 +30,8 @@ export class GroupVolume extends LitElement {
 	declare context?: Record<string, unknown>;
 	/** The host card's feature colour; handed on to the rooms' sliders. */
 	declare color?: string;
-	declare _config?: GroupVolumeConfig;
+	/** `rooms: folded` (default): the rooms behind ⌄; `rooms: open`: always shown. */
+	declare _folded?: boolean;
 	declare _unfolded: boolean;
 
 	constructor() {
@@ -67,19 +39,12 @@ export class GroupVolume extends LitElement {
 		this._unfolded = false;
 	}
 
-	static getConfigForm() {
-		return configForm;
-	}
-
 	static getStubConfig(): LovelaceCardConfig {
 		return { type: "custom:group-volume", rooms: "folded" };
 	}
 
 	setConfig(config: LovelaceCardConfig): void {
-		this._config = {
-			type: config.type,
-			rooms: config.rooms === "open" ? "open" : "folded",
-		};
+		this._folded = config.rooms !== "open";
 	}
 
 	private get _entity(): string | undefined {
@@ -103,10 +68,11 @@ export class GroupVolume extends LitElement {
 
 	override render() {
 		const entity = this._entity;
-		if (!this._config || !entity || !this.hass?.states[entity]) return nothing;
+		const folded = this._folded;
+		if (folded === undefined || !entity || !this.hass?.states[entity])
+			return nothing;
 		const members = groupMembers(this.hass, entity);
 		if (members.length < 2) return this._stockRow(entity);
-		const folded = this._config.rooms === "folded";
 		const showRooms = !folded || this._unfolded;
 		return html`
 			${this._groupRow(members, folded)}
@@ -115,12 +81,14 @@ export class GroupVolume extends LitElement {
 	}
 
 	/*
-	 * HA's feature row sets its own --feature-color (the state icon colour); inheriting the host card's keeps
-	 * the rooms' sliders in the group slider's colour (the card's colour, e.g. the playing colour).
+	 * HA's feature row sets its own --feature-color (the state icon colour) and height; inheriting the host
+	 * card's colour keeps the rooms' sliders in the group slider's colour. Rooms get the slim height HA gives
+	 * features beside a card's name.
 	 */
-	private _stockRow(entity: string) {
+	private _stockRow(entity: string, size: "full" | "slim" = "full") {
+		const height = size === "slim" ? "; --feature-height: 36px" : "";
 		return html`<hui-card-features
-			style="--feature-color: inherit"
+			style=${`--feature-color: inherit${height}`}
 			.hass=${this.hass}
 			.context=${{ entity_id: entity }}
 			.color=${this.color}
@@ -135,7 +103,7 @@ export class GroupVolume extends LitElement {
 			? (this.hass?.formatEntityName?.(state, { type: "area" }) ??
 				String(state.attributes.friendly_name ?? member))
 			: member;
-		return html`<span class="room-name">${name}</span>${this._stockRow(member)}`;
+		return html`<span class="room-name">${name}</span>${this._stockRow(member, "slim")}`;
 	}
 
 	private _groupRow(members: string[], folded: boolean) {
@@ -146,11 +114,6 @@ export class GroupVolume extends LitElement {
 			return typeof level === "number" ? [level] : [];
 		});
 		const muted = groupMuted(hass, members);
-		const canMute = members.every(
-			(id) =>
-				Number(hass?.states[id]?.attributes.supported_features ?? 0) &
-				VOLUME_MUTE,
-		);
 		const unavailable = !lead || lead.state === "unavailable";
 		return html`<div class="group">
 			<ha-control-slider
@@ -165,16 +128,12 @@ export class GroupVolume extends LitElement {
 				@value-changed=${(event: CustomEvent<{ value: number }>) =>
 					this._setGroupLevel(event, members)}
 			></ha-control-slider>
-			${
-				canMute
-					? html`<ha-control-button
-						class="mute"
-						.label=${muted ? "Gruppe laut schalten" : "Gruppe stumm schalten"}
-						.disabled=${unavailable}
-						@click=${(event: Event) => this._toggleMute(event, members, muted)}
-					><ha-icon icon=${muted ? "mdi:volume-off" : "mdi:volume-high"}></ha-icon></ha-control-button>`
-					: nothing
-			}
+			<ha-control-button
+				class="mute"
+				.label=${muted ? "Gruppe laut schalten" : "Gruppe stumm schalten"}
+				.disabled=${unavailable}
+				@click=${(event: Event) => this._toggleMute(event, members, muted)}
+			><ha-icon icon=${muted ? "mdi:volume-off" : "mdi:volume-high"}></ha-icon></ha-control-button>
 			${
 				folded
 					? html`<ha-control-button
@@ -240,7 +199,7 @@ export class GroupVolume extends LitElement {
 	 * HA's volume slider feature (frontend 20261125.4: hui-media-player-volume-slider-card-feature.ts with
 	 * card-features/common/card-feature-styles.ts): ha-control-slider and ha-control-button in the host's
 	 * --feature-height, --feature-border-radius and --feature-color, --feature-button-spacing between them;
-	 * --ha-card-feature-gap between rows, as between a card's features. Room names in the tile name's type.
+	 * --ha-card-feature-gap below the group slider, as between a card's features. Room names in the tile name's type.
 	 */
 	static override styles = css`
 		:host {
@@ -273,7 +232,7 @@ export class GroupVolume extends LitElement {
 			display: grid;
 			grid-template-columns: auto minmax(0, 1fr);
 			align-items: center;
-			gap: var(--ha-card-feature-gap, 12px) var(--feature-button-spacing, 12px);
+			gap: var(--ha-space-2, 8px) var(--feature-button-spacing, 12px);
 		}
 		.room-name {
 			color: var(--primary-text-color);
@@ -286,15 +245,7 @@ export class GroupVolume extends LitElement {
 
 registerCardFeature("group-volume", GroupVolume, {
 	name: "Gruppenlautstärke",
-	// A speaker's volume: offered on media players that can set one.
-	isSupported: (hass, context) => {
-		const entity = context.entity_id;
-		if (typeof entity !== "string" || !entity.startsWith("media_player."))
-			return false;
-		return Boolean(
-			Number(hass.states[entity]?.attributes.supported_features ?? 0) &
-				VOLUME_SET,
-		);
-	},
-	configurable: true,
+	// A speaker's volume: offered on media player cards.
+	isSupported: (_hass, context) =>
+		String(context.entity_id ?? "").startsWith("media_player."),
 });
