@@ -2,6 +2,7 @@
 import "./cards/tab-bar/tab-bar";
 import "./cards/weather/weather";
 import "./features/room-controls/room-controls";
+import "./features/group-volume/group-volume";
 import "./cards/room-tile/room-tile";
 import "./cards/filter/filter-bar";
 import "./cards/filter/filter-section";

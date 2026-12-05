@@ -202,6 +202,16 @@ features:
       - entity: switch.coffee_machine
 ```
 
+### Group volume (card feature)
+
+A speaker's volume, on cards about a media player. Playing alone it's HA's own volume slider. In a group it's one slider for the whole group that keeps the balance between rooms, like the Sonos app, plus a slider per room: behind a fold-out button, or always shown.
+
+```yaml
+features:
+  - type: custom:group-volume
+    rooms: folded # or open
+```
+
 ## Select on focus
 
 Set `--select-on-focus: 1` on a text field's host, and tapping the field selects its whole value. I use it on a number field from custom-card-features:
