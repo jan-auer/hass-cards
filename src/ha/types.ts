@@ -59,6 +59,15 @@ export interface HomeAssistant {
 	callWS?<T>(message: Record<string, unknown>): Promise<T>;
 }
 
+/** The `hass` object of a card that performs actions itself: the documented `hass.callService`. */
+export type ServiceHass = HomeAssistant & {
+	callService(
+		domain: string,
+		service: string,
+		data: Record<string, unknown>,
+	): Promise<unknown>;
+};
+
 /** The card config as HA passes it: `type` plus whatever the user wrote. Unknown keys are kept. */
 export interface LovelaceCardConfig {
 	type: string;

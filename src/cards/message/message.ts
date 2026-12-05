@@ -5,17 +5,9 @@ import type {
 	CardHelpers,
 	HomeAssistant,
 	LovelaceCardConfig,
+	ServiceHass,
 } from "../../ha/types";
 import { type MessageConfig, normalizeConfig } from "./config";
-
-/** The documented `hass.callService` (not yet in our shared `HomeAssistant` type). */
-type ServiceHass = HomeAssistant & {
-	callService(
-		domain: string,
-		service: string,
-		data: Record<string, unknown>,
-	): Promise<unknown>;
-};
 
 /**
  * FRAGILE: HA's internal text field, the one its input_text row uses (frontend 20261028.8:
