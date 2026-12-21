@@ -22,9 +22,9 @@ export function parseLocalDate(value: unknown): Date | undefined {
 		: undefined;
 }
 
-/** Calendar days from `now`'s local date to `datum`; rounded so a DST day (23 or 25 h) still counts as one. */
-export function daysUntil(datum: unknown, now: Date): number | undefined {
-	const date = parseLocalDate(datum);
+/** Calendar days from `now`'s local date to `value`; rounded so a DST day (23 or 25 h) still counts as one. */
+export function daysUntil(value: unknown, now: Date): number | undefined {
+	const date = parseLocalDate(value);
 	if (!date) return undefined;
 	const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
 	return Math.round((date.getTime() - today.getTime()) / DAY_MS);
@@ -38,23 +38,23 @@ function dueText(days: number, dismissed: boolean): [string, boolean] {
 }
 
 /**
- * The rows for the entity's `termine` (already sorted, next pickup per bin) and `erledigt`. Entries without a
+ * The rows for the entity's `pickups` (already sorted, next pickup per bin) and `dismissed`. Entries without a
  * readable date or in the past are skipped; at most `max_rows`.
  */
 export function pickupRows(
-	termine: unknown,
+	pickups: unknown,
 	dismissed: boolean,
 	config: UpcomingPickupsConfig,
 	now: Date,
 ): PickupRow[] {
-	if (!Array.isArray(termine)) return [];
+	if (!Array.isArray(pickups)) return [];
 	const rows: PickupRow[] = [];
-	for (const entry of termine as Record<string, unknown>[]) {
+	for (const entry of pickups as Record<string, unknown>[]) {
 		if (rows.length >= config.max_rows) break;
-		const days = daysUntil(entry?.datum, now);
+		const days = daysUntil(entry?.date, now);
 		if (days === undefined || days < 0) continue;
 		const bin =
-			config.bins.find((candidate) => candidate.name === entry.art) ??
+			config.bins.find((candidate) => candidate.name === entry.bin) ??
 			UNKNOWN_BIN;
 		const [text, bold] = dueText(days, dismissed);
 		rows.push({ icon: bin.icon, color: bin.color, text, bold });

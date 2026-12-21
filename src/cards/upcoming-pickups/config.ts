@@ -1,7 +1,7 @@
 import type { ActionConfig, LovelaceCardConfig } from "../../ha/types";
 
 /**
- * `upcoming-pickups-card` config after defaults. `bins` maps the entity's `termine[].art` to an icon and colour.
+ * `upcoming-pickups-card` config after defaults. `bins` maps the entity's `pickups[].bin` to an icon and colour.
  *
  *   type: custom:upcoming-pickups-card
  *   entity: binary_sensor.muell_erinnerung
@@ -30,7 +30,7 @@ export const DEFAULT_BINS: readonly Bin[] = [
 	{ name: "Gelber Sack", icon: "mdi:recycle-variant", color: "#F5B800" },
 ];
 
-/** What a pickup whose `art` isn't in `bins` shows. */
+/** What a pickup whose `bin` isn't in `bins` shows. */
 export const UNKNOWN_BIN: Omit<Bin, "name"> = {
 	icon: "mdi:trash-can-outline",
 	color: "#8E8E93",

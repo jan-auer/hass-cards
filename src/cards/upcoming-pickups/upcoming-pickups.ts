@@ -104,8 +104,8 @@ export class UpcomingPickupsCard extends LitElement {
 		if (!config) return nothing;
 		const entity = this.hass?.states[config.entity];
 		const rows = pickupRows(
-			entity?.attributes.termine,
-			entity?.attributes.erledigt === true,
+			entity?.attributes.pickups,
+			entity?.attributes.dismissed === true,
 			config,
 			new Date(),
 		);

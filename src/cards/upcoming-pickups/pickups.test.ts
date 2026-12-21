@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { normalizeConfig } from "./config";
 import { daysUntil, parseLocalDate, pickupRows } from "./pickups";
 
-// Next pickup per bin, sorted; "Heute"/"Morgen" bold, else "in N Tagen"; after dismissal (`erledigt`) rows due
+// Next pickup per bin, sorted; "Heute"/"Morgen" bold, else "in N Tagen"; after dismissal (`dismissed`) rows due
 // today or tomorrow read "✓ Rausgestellt"; days are calendar days between local dates.
 const CONFIG = normalizeConfig({ type: "custom:upcoming-pickups-card" });
 
@@ -37,14 +37,14 @@ describe("daysUntil", () => {
 
 describe("pickupRows", () => {
 	const now = new Date(2026, 10, 23, 18);
-	const termine = [
-		{ art: "Restmüll", datum: "2026-11-23" },
-		{ art: "Altpapier", datum: "2026-11-24" },
-		{ art: "Gelber Sack", datum: "2026-11-30" },
+	const pickups = [
+		{ bin: "Restmüll", date: "2026-11-23" },
+		{ bin: "Altpapier", date: "2026-11-24" },
+		{ bin: "Gelber Sack", date: "2026-11-30" },
 	];
 
 	it("shows Heute, Morgen bold and in N Tagen regular, with each bin's icon and colour", () => {
-		expect(pickupRows(termine, false, CONFIG, now)).toEqual([
+		expect(pickupRows(pickups, false, CONFIG, now)).toEqual([
 			{
 				icon: "mdi:trash-can-outline",
 				color: "#8E8E93",
@@ -62,13 +62,13 @@ describe("pickupRows", () => {
 	});
 
 	it("reads ✓ Rausgestellt for today and tomorrow once dismissed", () => {
-		const texts = pickupRows(termine, true, CONFIG, now).map((row) => row.text);
+		const texts = pickupRows(pickups, true, CONFIG, now).map((row) => row.text);
 		expect(texts).toEqual(["✓ Rausgestellt", "✓ Rausgestellt", "in 7 Tagen"]);
 	});
 
 	it("gives an unknown bin the grey can", () => {
 		const [row] = pickupRows(
-			[{ art: "Bio", datum: "2026-11-25" }],
+			[{ bin: "Bio", date: "2026-11-25" }],
 			false,
 			CONFIG,
 			now,
@@ -87,9 +87,9 @@ describe("pickupRows", () => {
 		});
 		const rows = pickupRows(
 			[
-				{ art: "Restmüll", datum: "2026-11-22" },
-				{ art: "Restmüll", datum: "kaputt" },
-				...termine,
+				{ bin: "Restmüll", date: "2026-11-22" },
+				{ bin: "Restmüll", date: "kaputt" },
+				...pickups,
 			],
 			false,
 			config,
