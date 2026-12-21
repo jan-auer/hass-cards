@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { normalizeConfig } from "./config";
 import { daysUntil, parseLocalDate, pickupRows } from "./pickups";
 
-// Next pickup per bin, sorted; "Heute"/"Morgen" bold, else "in N Tagen"; after dismissal (`dismissed`) rows due
-// today or tomorrow read "✓ Rausgestellt"; days are calendar days between local dates.
+// Next pickup per bin, sorted; "Heute"/"Morgen"/"in N Tagen", or "Rausgestellt" up to the dismissed date;
+// days are calendar days between local dates.
 const CONFIG = normalizeConfig({ type: "custom:upcoming-pickups-card" });
 
 describe("parseLocalDate", () => {
@@ -42,34 +42,77 @@ describe("pickupRows", () => {
 		{ bin: "Altpapier", date: "2026-11-24" },
 		{ bin: "Gelber Sack", date: "2026-11-30" },
 	];
+	const textAndStatus = (dates: string[], lastDismissed: unknown) =>
+		pickupRows(
+			dates.map((date) => ({ bin: "Restmüll", date })),
+			lastDismissed,
+			CONFIG,
+			now,
+		).map((row) => [row.text, row.status]);
 
-	it("shows Heute, Morgen bold and in N Tagen regular, with each bin's icon and colour", () => {
-		expect(pickupRows(pickups, false, CONFIG, now)).toEqual([
+	it("shows each bin's icon and colour with its due day", () => {
+		expect(pickupRows(pickups, "", CONFIG, now)).toEqual([
 			{
 				icon: "mdi:trash-can-outline",
 				color: "#8E8E93",
 				text: "Heute",
-				bold: true,
+				status: "due",
 			},
-			{ icon: "mdi:newspaper", color: "#FF453A", text: "Morgen", bold: true },
+			{
+				icon: "mdi:newspaper",
+				color: "#FF453A",
+				text: "Morgen",
+				status: "due",
+			},
 			{
 				icon: "mdi:recycle-variant",
 				color: "#F5B800",
 				text: "in 7 Tagen",
-				bold: false,
+				status: "later",
 			},
 		]);
 	});
 
-	it("reads ✓ Rausgestellt for today and tomorrow once dismissed", () => {
-		const texts = pickupRows(pickups, true, CONFIG, now).map((row) => row.text);
-		expect(texts).toEqual(["✓ Rausgestellt", "✓ Rausgestellt", "in 7 Tagen"]);
+	it("marks the next pickup when nothing is due yet, every bin of that day", () => {
+		expect(
+			textAndStatus(["2026-12-06", "2026-12-06", "2027-01-18"], "2026-11-22"),
+		).toEqual([
+			["in 13 Tagen", "next"],
+			["in 13 Tagen", "next"],
+			["in 56 Tagen", "later"],
+		]);
+	});
+
+	it("reads Rausgestellt for every bin of the dismissed day; the next open one takes over", () => {
+		expect(
+			textAndStatus(["2026-11-24", "2026-11-24", "2026-12-08"], "2026-11-24"),
+		).toEqual([
+			["Rausgestellt", "done"],
+			["Rausgestellt", "done"],
+			["in 15 Tagen", "next"],
+		]);
+	});
+
+	it("keeps the first of two consecutive days dismissed while the second is due", () => {
+		expect(
+			textAndStatus(["2026-11-23", "2026-11-23", "2026-11-24"], "2026-11-23"),
+		).toEqual([
+			["Rausgestellt", "done"],
+			["Rausgestellt", "done"],
+			["Morgen", "due"],
+		]);
+	});
+
+	it("dismisses nothing without a dismissed date", () => {
+		expect(textAndStatus(["2026-11-23"], undefined)).toEqual([
+			["Heute", "due"],
+		]);
 	});
 
 	it("gives an unknown bin the grey can", () => {
 		const [row] = pickupRows(
 			[{ bin: "Bio", date: "2026-11-25" }],
-			false,
+			"",
 			CONFIG,
 			now,
 		);
@@ -91,7 +134,7 @@ describe("pickupRows", () => {
 				{ bin: "Restmüll", date: "kaputt" },
 				...pickups,
 			],
-			false,
+			"",
 			config,
 			now,
 		);
@@ -99,6 +142,6 @@ describe("pickupRows", () => {
 	});
 
 	it("is empty when the attribute is missing", () => {
-		expect(pickupRows(undefined, false, CONFIG, now)).toEqual([]);
+		expect(pickupRows(undefined, "", CONFIG, now)).toEqual([]);
 	});
 });

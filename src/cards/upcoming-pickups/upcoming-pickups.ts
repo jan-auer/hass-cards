@@ -7,14 +7,15 @@ import {
 	configForm,
 	normalizeConfig,
 	STUB_ENTITY,
+	UNKNOWN_BIN,
 	type UpcomingPickupsConfig,
 } from "./config";
 import { pickupRows } from "./pickups";
 
 /**
  * A waste-collection card (6×2): the next pickups as icon + "Heute"/"Morgen"/"in N Tagen",
- * spread evenly over the card; "✓ Rausgestellt" once the reminder is dismissed. Re-renders at local midnight,
- * when the day counts change without a state change.
+ * spread evenly over the card. The next open one stands out; dismissed ones step back as "Rausgestellt" with a
+ * tick. Re-renders at local midnight, when the day counts change without a state change.
  */
 export class UpcomingPickupsCard extends LitElement {
 	static override properties = {
@@ -105,7 +106,7 @@ export class UpcomingPickupsCard extends LitElement {
 		const entity = this.hass?.states[config.entity];
 		const rows = pickupRows(
 			entity?.attributes.pickups,
-			entity?.attributes.dismissed === true,
+			entity?.attributes.last_dismissed,
 			config,
 			new Date(),
 		);
@@ -121,12 +122,16 @@ export class UpcomingPickupsCard extends LitElement {
 				rows.length
 					? rows.map(
 							(row) =>
-								html`<div class="row">
+								html`<div class="row ${row.status}">
 									<ha-icon icon=${row.icon} style="color: ${row.color}"></ha-icon>
-									<span class=${row.bold ? "bold" : ""}>${row.text}</span>
+									<span>${row.text}</span>
+									${row.status === "done" ? html`<ha-icon class="tick" icon="mdi:check"></ha-icon>` : nothing}
 								</div>`,
 						)
-					: html`<div class="row empty">Keine Termine</div>`
+					: html`<div class="row empty">
+							<ha-icon icon=${UNKNOWN_BIN.icon}></ha-icon>
+							<span>Keine Termine</span>
+						</div>`
 			}
 		</ha-card>`;
 	}
@@ -168,11 +173,21 @@ export class UpcomingPickupsCard extends LitElement {
 			overflow: hidden;
 			text-overflow: ellipsis;
 		}
-		.bold {
-			font-weight: 600;
+		.due {
+			font-weight: var(--ha-font-weight-bold, 600);
 		}
+		.later,
+		.done,
 		.empty {
 			color: var(--secondary-text-color);
+		}
+		.done ha-icon:not(.tick) {
+			opacity: 0.45;
+		}
+		.tick {
+			margin-left: auto;
+			color: var(--success-color, #34c759);
+			--mdc-icon-size: 18px;
 		}
 	`;
 }
@@ -181,6 +196,6 @@ registerCard("upcoming-pickups-card", UpcomingPickupsCard, {
 	documentation: "waste-pickups",
 	name: "Müllabfuhr",
 	description:
-		"Die nächsten Abholtermine je Tonne: Heute, Morgen oder in N Tagen; ✓ Rausgestellt nach dem Bestätigen",
+		"Die nächsten Abholtermine je Tonne: Heute, Morgen oder in N Tagen; Rausgestellt mit Haken nach dem Bestätigen",
 	preview: true,
 });

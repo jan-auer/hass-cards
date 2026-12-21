@@ -1,11 +1,14 @@
 import { UNKNOWN_BIN, type UpcomingPickupsConfig } from "./config";
 
+/** `due`: today or tomorrow, still to do; `next`: the nearest one when nothing is due; `done`: dismissed. */
+export type PickupStatus = "due" | "next" | "later" | "done";
+
 /** One row of the card: the bin's icon in its colour and the due text. */
 export interface PickupRow {
 	icon: string;
 	color: string;
 	text: string;
-	bold: boolean;
+	status: PickupStatus;
 }
 
 const DAY_MS = 86_400_000;
@@ -30,25 +33,26 @@ export function daysUntil(value: unknown, now: Date): number | undefined {
 	return Math.round((date.getTime() - today.getTime()) / DAY_MS);
 }
 
-function dueText(days: number, dismissed: boolean): [string, boolean] {
-	if (dismissed && days <= 1) return ["✓ Rausgestellt", true];
-	if (days === 0) return ["Heute", true];
-	if (days === 1) return ["Morgen", true];
-	return [`in ${days} Tagen`, false];
+function dueText(days: number): string {
+	if (days === 0) return "Heute";
+	if (days === 1) return "Morgen";
+	return `in ${days} Tagen`;
 }
 
 /**
- * The rows for the entity's `pickups` (already sorted, next pickup per bin) and `dismissed`. Entries without a
- * readable date or in the past are skipped; at most `max_rows`.
+ * The rows for the entity's `pickups` (already sorted, next pickup per bin). Pickups up to `lastDismissed`
+ * (`YYYY-MM-DD`) are done. Entries without a readable date or in the past are skipped; at most `max_rows`.
  */
 export function pickupRows(
 	pickups: unknown,
-	dismissed: boolean,
+	lastDismissed: unknown,
 	config: UpcomingPickupsConfig,
 	now: Date,
 ): PickupRow[] {
 	if (!Array.isArray(pickups)) return [];
+	const dismissedDays = daysUntil(lastDismissed, now) ?? -1;
 	const rows: PickupRow[] = [];
+	let nextDays: number | undefined;
 	for (const entry of pickups as Record<string, unknown>[]) {
 		if (rows.length >= config.max_rows) break;
 		const days = daysUntil(entry?.date, now);
@@ -56,8 +60,13 @@ export function pickupRows(
 		const bin =
 			config.bins.find((candidate) => candidate.name === entry.bin) ??
 			UNKNOWN_BIN;
-		const [text, bold] = dueText(days, dismissed);
-		rows.push({ icon: bin.icon, color: bin.color, text, bold });
+		let status: PickupStatus = "done";
+		if (days > dismissedDays) {
+			nextDays ??= days;
+			status = days <= 1 ? "due" : days === nextDays ? "next" : "later";
+		}
+		const text = status === "done" ? "Rausgestellt" : dueText(days);
+		rows.push({ icon: bin.icon, color: bin.color, text, status });
 	}
 	return rows;
 }

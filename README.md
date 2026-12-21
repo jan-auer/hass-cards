@@ -85,7 +85,7 @@ levels:
 
 ### Waste pickups
 
-The next pickup per bin. It reads a sensor with a `pickups` list (`bin`, `date`) and a `dismissed` flag.
+The next pickup per bin. It reads a sensor with a `pickups` list (`bin`, `date`) and the `last_dismissed` date; pickups up to it are ticked off.
 
 ![Pickups card](images/upcoming-pickups-light.png)
 

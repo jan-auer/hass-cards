@@ -63,12 +63,12 @@ const STATES: HassEntity[] = [
 	entity("sensor.wind_gust_max_today", "31.5", unit("km/h")),
 	entity("sensor.uv_index", "4", { friendly_name: "UV-Index" }),
 	entity("binary_sensor.waste_pickup", "off", {
-		termine: [
-			{ art: "Restmüll", datum: localDate(1) },
-			{ art: "Altpapier", datum: localDate(3) },
-			{ art: "Gelber Sack", datum: localDate(8) },
+		pickups: [
+			{ bin: "Restmüll", date: localDate(1) },
+			{ bin: "Altpapier", date: localDate(3) },
+			{ bin: "Gelber Sack", date: localDate(8) },
 		],
-		erledigt: false,
+		last_dismissed: "",
 	}),
 ];
 
