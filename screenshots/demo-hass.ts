@@ -70,7 +70,84 @@ const STATES: HassEntity[] = [
 		],
 		last_dismissed: "",
 	}),
+	entity("binary_sensor.waste_pickup_done", "off", {
+		pickups: [
+			{ bin: "Gelber Sack", date: localDate(0) },
+			{ bin: "Restmüll", date: localDate(6) },
+		],
+		last_dismissed: localDate(0),
+	}),
 ];
+
+/** Rooms per floor: [area id, name, floor, °C, % humidity]. */
+const ROOMS = [
+	["studio", "Studio", "upper", 20.4, 48],
+	["living_room", "Wohnzimmer", "ground", 21.9, 42],
+	["kitchen", "Küche", "ground", 22.4, 45],
+	["bedroom", "Schlafzimmer", "ground", 20.8, 44],
+	["office", "Büro", "ground", 22.9, 41],
+	["hobby", "Hobbyraum", "cellar", 21.2, 46],
+	["laundry", "Waschraum", "cellar", 22.6, 49],
+	["storage", "Lager", "cellar", 15.8, 52],
+] as const;
+
+for (const [id, , , temperature, humidity] of ROOMS)
+	STATES.push(
+		entity(`sensor.${id}_temperature`, `${temperature}`, unit("°C")),
+		entity(`sensor.${id}_humidity`, `${humidity}`, unit("%")),
+	);
+STATES.push(
+	entity("sensor.bedroom_co2", "1130", {
+		...unit("ppm"),
+		device_class: "carbon_dioxide",
+	}),
+	entity("sensor.living_room_pm25", "4", {
+		...unit("μg/m³"),
+		device_class: "pm25",
+	}),
+);
+
+const REGISTRIES = {
+	floors: Object.fromEntries(
+		[
+			["upper", "Obergeschoß", 1],
+			["ground", "Erdgeschoß", 0],
+			["cellar", "Keller", -1],
+		].map(([floor_id, name, level]) => [floor_id, { floor_id, name, level }]),
+	) as HomeAssistant["floors"],
+	areas: Object.fromEntries(
+		ROOMS.map(([area_id, name, floor_id]) => [
+			area_id,
+			{
+				area_id,
+				name,
+				floor_id,
+				temperature_entity_id: `sensor.${area_id}_temperature`,
+				humidity_entity_id: `sensor.${area_id}_humidity`,
+			},
+		]),
+	),
+	entities: {
+		co2: { entity_id: "sensor.bedroom_co2", area_id: "bedroom" },
+		pm25: { entity_id: "sensor.living_room_pm25", area_id: "living_room" },
+	},
+};
+
+/** 5-minute means over 24 h: stale air at night and again now, or fine dust with one short peak. */
+function airSteps(id: string) {
+	return Array.from({ length: 288 }, (_, index) => {
+		const share = index / 288;
+		const ripple = Math.sin(index / 7) + Math.sin(index / 3) / 2;
+		const mean =
+			id === "sensor.bedroom_co2"
+				? 720 +
+					540 * Math.exp(-(((share - 0.35) / 0.12) ** 2)) +
+					400 * Math.exp(-(((share - 1) / 0.06) ** 2)) +
+					25 * ripple
+				: 4 + 14 * Math.exp(-(((share - 0.75) / 0.01) ** 2)) + 0.4 * ripple;
+		return { start: NOW.getTime() - (288 - index) * 5 * 60_000, mean };
+	});
+}
 
 /** The same house while it rains: a light shower since late morning. */
 const RAINING: HassEntity[] = [
@@ -153,6 +230,7 @@ export function demoHass(mode: Mode, weather: Weather = "dry"): HomeAssistant {
 		]),
 	);
 	return {
+		...REGISTRIES,
 		states,
 		language: "de",
 		locale: { language: "de" },
@@ -162,6 +240,7 @@ export function demoHass(mode: Mode, weather: Weather = "dry"): HomeAssistant {
 			const rows: Record<string, unknown[]> = {};
 			for (const id of ids) {
 				if (message.period === "day") rows[id] = dailyRain();
+				else if (message.period === "5minute") rows[id] = airSteps(id);
 				else if (id === "sensor.rain_rate") rows[id] = rainHours(weather);
 				else rows[id] = temperatureHours();
 			}

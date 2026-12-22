@@ -13,6 +13,7 @@ import "./cards/rain/rain";
 import "./cards/wind/wind-card";
 import "./cards/upcoming-pickups/upcoming-pickups";
 import "./cards/message/message";
+import "./cards/house-climate/house-climate";
 import { installSelectOnFocus } from "./behaviours/select-on-focus";
 
 installSelectOnFocus(document);

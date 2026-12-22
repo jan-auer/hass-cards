@@ -7,6 +7,7 @@ import "../src/cards/rain/rain";
 import "../src/cards/wind/wind-card";
 import "../src/cards/level/level";
 import "../src/cards/upcoming-pickups/upcoming-pickups";
+import "../src/cards/house-climate/house-climate";
 import "../src/cards/tab-bar/tab-bar";
 import "../src/cards/filter/filter-bar";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -167,6 +168,38 @@ const SHOTS: Shot[] = [
 				rows: 2,
 			},
 		],
+	},
+	{
+		slug: "upcoming-pickups-line",
+		width: FULL_WIDTH,
+		cards: [
+			{
+				config: {
+					type: "custom:upcoming-pickups-card",
+					entity: "binary_sensor.waste_pickup_done",
+					layout: "line",
+				},
+				width: FULL_WIDTH,
+				rows: 1,
+			},
+		],
+	},
+	{
+		slug: "house-climate",
+		width: FULL_WIDTH,
+		cards: [
+			{
+				config: {
+					type: "custom:house-climate-card",
+					exclude_areas: ["storage"],
+				},
+				width: FULL_WIDTH,
+			},
+		],
+		ready: (root) =>
+			(root.querySelector("polyline")?.getAttribute("points") ?? "").includes(
+				" ",
+			),
 	},
 	{
 		slug: "tab-bar",

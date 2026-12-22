@@ -11,11 +11,18 @@ export interface HassEntity {
 export interface AreaEntry {
 	area_id: string;
 	name: string;
+	floor_id?: string | null;
 	picture?: string | null;
 	icon?: string | null;
 	/** The area's chosen temperature and humidity sensors (area settings), as the stock area card uses them. */
 	temperature_entity_id?: string | null;
 	humidity_entity_id?: string | null;
+}
+
+export interface FloorEntry {
+	floor_id: string;
+	name: string;
+	level?: number | null;
 }
 
 export interface EntityRegistryEntry {
@@ -47,6 +54,8 @@ export interface HomeAssistant {
 	config?: { latitude?: number; longitude?: number };
 	/** Area registry (documented on the hass object); `picture` is the area's photo URL. */
 	areas?: Record<string, AreaEntry>;
+	/** Floor registry (documented on the hass object). */
+	floors?: Record<string, FloorEntry>;
 	/** Entity registry display entries (documented on the hass object). */
 	entities?: Record<string, EntityRegistryEntry>;
 	/** Device registry entries (documented on the hass object); only the area matters to us. */
@@ -55,6 +64,8 @@ export interface HomeAssistant {
 	formatEntityState?(entity: HassEntity): string;
 	/** The entity's name as stock cards show it; `name` = text or HA name items (frontend 2025.12+, items 2026.11). */
 	formatEntityName?(entity: HassEntity, name?: EntityName): string;
+	/** HA's own translation for a key, in the user's language; empty for an unknown one. */
+	localize?(key: string): string;
 	/** Send a WebSocket command (documented on the hass object). */
 	callWS?<T>(message: Record<string, unknown>): Promise<T>;
 }

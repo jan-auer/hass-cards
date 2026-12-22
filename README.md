@@ -83,6 +83,26 @@ levels:
   - { from: 8, word: sehr hoch, color: "#FF3B30" }
 ```
 
+### House climate
+
+The rooms' temperatures per floor over the comfort range, with a dot per room and the average humidity. Below it, the highest CO₂ and fine dust in the house over the last 24 hours against their limits; the dot of a room above the CO₂ limit turns orange.
+
+![House climate card](images/house-climate-light.png)
+
+Floors, rooms and sensors come from Home Assistant: each area's floor and its temperature and humidity sensors (area settings), and the CO₂ and PM2.5 sensors in those areas. Every option has a default.
+
+```yaml
+type: custom:house-climate-card
+exclude_areas: [storage] # optional: rooms that don't count, such as unheated ones
+comfort_min: 20
+comfort_max: 24
+co2_limit: 1000
+pm25_limit: 15
+tap_action: # optional
+  action: navigate
+  navigation_path: /lovelace/climate
+```
+
 ### Waste pickups
 
 The next pickup per bin. It reads a sensor with a `pickups` list (`bin`, `date`) and the `last_dismissed` date; pickups up to it are ticked off.
@@ -96,6 +116,10 @@ bins:
   - { name: Restmüll, icon: mdi:trash-can-outline, color: "#8E8E93" }
   - { name: Altpapier, icon: mdi:newspaper, color: "#FF453A" }
 ```
+
+With `layout: line`, one row shows only the next open pickup with its name and date.
+
+![Pickups card in one line](images/upcoming-pickups-line-light.png)
 
 ### Tab bar
 
@@ -111,6 +135,7 @@ footer:
       - { path: home, icon: mdi:home-outline, label: Home }
       - { path: weather, icon: mdi:weather-partly-cloudy, label: Wetter }
     parent_tab: home # on subpages: the tab to highlight
+    position: bottom # bottom | top-right (reserves no space)
 ```
 
 ### Filter
