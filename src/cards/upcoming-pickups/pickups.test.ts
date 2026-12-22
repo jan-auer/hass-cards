@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { normalizeConfig } from "./config";
-import { daysUntil, parseLocalDate, pickupRows } from "./pickups";
+import { daysUntil, parseLocalDate, pickupLine, pickupRows } from "./pickups";
 
 // Next pickup per bin, sorted; "Heute"/"Morgen"/"in N Tagen", or "Rausgestellt" up to the dismissed date;
 // days are calendar days between local dates.
@@ -143,5 +143,48 @@ describe("pickupRows", () => {
 
 	it("is empty when the attribute is missing", () => {
 		expect(pickupRows(undefined, "", CONFIG, now)).toEqual([]);
+	});
+});
+
+// One line: the next open pickup with its bin's name and date.
+describe("pickupLine", () => {
+	const now = new Date(2026, 11, 22, 9);
+	const pickups = [
+		{ bin: "Gelber Sack", date: "2026-12-22" },
+		{ bin: "Restmüll", date: "2027-01-05" },
+	];
+	const line = (entries: unknown, lastDismissed: string) =>
+		pickupLine(entries, lastDismissed, CONFIG, now, "de");
+
+	it("shows a pickup due today or tomorrow in words", () => {
+		expect(line(pickups, "")).toEqual({
+			name: "Gelber Sack",
+			icon: "mdi:recycle-variant",
+			color: "#F5B800",
+			text: "Heute",
+			status: "due",
+		});
+		expect(line([{ bin: "Bio", date: "2026-12-23" }], "")?.text).toBe("Morgen");
+	});
+
+	it("moves on to the next one with its date once a pickup is put out", () => {
+		expect(line(pickups, "2026-12-22")).toMatchObject({
+			name: "Restmüll",
+			text: "Di., 5. Jan.",
+			status: "next",
+		});
+	});
+
+	it("reads Rausgestellt while nothing else is known", () => {
+		expect(line(pickups.slice(0, 1), "2026-12-22")).toMatchObject({
+			name: "Gelber Sack",
+			text: "Rausgestellt",
+			status: "done",
+		});
+	});
+
+	it("is empty without pickups", () => {
+		expect(line(undefined, "")).toBeUndefined();
+		expect(line([{ bin: "Restmüll", date: "2026-12-01" }], "")).toBeUndefined();
 	});
 });

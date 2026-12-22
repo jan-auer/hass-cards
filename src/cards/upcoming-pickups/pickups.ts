@@ -11,6 +11,11 @@ export interface PickupRow {
 	status: PickupStatus;
 }
 
+/** The one-line form: a row with the bin's name; an open pickup from the day after tomorrow on shows its date. */
+export interface PickupLine extends PickupRow {
+	name: string;
+}
+
 const DAY_MS = 86_400_000;
 
 /** `YYYY-MM-DD` as local midnight (`new Date("2026-12-09")` would be UTC midnight). */
@@ -37,6 +42,15 @@ function dueText(days: number): string {
 	if (days === 0) return "Heute";
 	if (days === 1) return "Morgen";
 	return `in ${days} Tagen`;
+}
+
+/** "Di., 5. Jan." */
+function dateText(date: Date, language: string): string {
+	return date.toLocaleDateString(language, {
+		weekday: "short",
+		day: "numeric",
+		month: "short",
+	});
 }
 
 /**
@@ -69,4 +83,30 @@ export function pickupRows(
 		rows.push({ icon: bin.icon, color: bin.color, text, status });
 	}
 	return rows;
+}
+
+/** The next open pickup; while every known one is done, the first of those. */
+export function pickupLine(
+	pickups: unknown,
+	lastDismissed: unknown,
+	config: UpcomingPickupsConfig,
+	now: Date,
+	language: string,
+): PickupLine | undefined {
+	if (!Array.isArray(pickups)) return undefined;
+	const lines = (pickups as Record<string, unknown>[]).flatMap((entry) => {
+		const date = parseLocalDate(entry?.date);
+		const [row] = pickupRows([entry], lastDismissed, config, now);
+		if (!date || !row) return [];
+		const showsDate =
+			row.status !== "done" && (daysUntil(entry.date, now) ?? 0) > 1;
+		return [
+			{
+				...row,
+				name: String(entry.bin ?? ""),
+				text: showsDate ? dateText(date, language) : row.text,
+			},
+		];
+	});
+	return lines.find((line) => line.status !== "done") ?? lines[0];
 }

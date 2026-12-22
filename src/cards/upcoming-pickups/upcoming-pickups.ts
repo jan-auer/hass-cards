@@ -1,6 +1,14 @@
-import { css, html, LitElement, nothing, type PropertyValues } from "lit";
+import {
+	css,
+	html,
+	LitElement,
+	nothing,
+	type PropertyValues,
+	type TemplateResult,
+} from "lit";
 import { fireHassAction } from "../../ha/actions";
 import { entitiesChanged } from "../../ha/entities";
+import { languageOf } from "../../ha/format";
 import { registerCard } from "../../ha/register";
 import type { HomeAssistant, LovelaceCardConfig } from "../../ha/types";
 import {
@@ -10,12 +18,12 @@ import {
 	UNKNOWN_BIN,
 	type UpcomingPickupsConfig,
 } from "./config";
-import { pickupRows } from "./pickups";
+import { pickupLine, pickupRows } from "./pickups";
 
 /**
  * A waste-collection card (6×2): the next pickups as icon + "Heute"/"Morgen"/"in N Tagen",
  * spread evenly over the card. The next open one stands out; dismissed ones step back as "Rausgestellt" with a
- * tick. Re-renders at local midnight, when the day counts change without a state change.
+ * tick. As a line (12×1): only the next open pickup, with its name and date. Re-renders at local midnight, when the day counts change without a state change.
  */
 export class UpcomingPickupsCard extends LitElement {
 	static override properties = {
@@ -49,11 +57,13 @@ export class UpcomingPickupsCard extends LitElement {
 	}
 
 	getCardSize(): number {
-		return 2;
+		return this._config?.layout === "line" ? 1 : 2;
 	}
 
 	getGridOptions() {
-		return { columns: 6, rows: 2, min_columns: 6, min_rows: 2 };
+		return this._config?.layout === "line"
+			? { columns: 12, rows: 1, min_columns: 6, min_rows: 1 }
+			: { columns: 6, rows: 2, min_columns: 6, min_rows: 2 };
 	}
 
 	override connectedCallback(): void {
@@ -103,13 +113,6 @@ export class UpcomingPickupsCard extends LitElement {
 	override render() {
 		const config = this._config;
 		if (!config) return nothing;
-		const entity = this.hass?.states[config.entity];
-		const rows = pickupRows(
-			entity?.attributes.pickups,
-			entity?.attributes.last_dismissed,
-			config,
-			new Date(),
-		);
 		const tappable = config.tap_action.action !== "none";
 		return html`<ha-card
 			role=${tappable ? "button" : nothing}
@@ -118,22 +121,54 @@ export class UpcomingPickupsCard extends LitElement {
 			@click=${this._tap}
 			@keydown=${this._key}
 		>
-			${
-				rows.length
-					? rows.map(
-							(row) =>
-								html`<div class="row ${row.status}">
-									<ha-icon icon=${row.icon} style="color: ${row.color}"></ha-icon>
-									<span>${row.text}</span>
-									${row.status === "done" ? html`<ha-icon class="tick" icon="mdi:check"></ha-icon>` : nothing}
-								</div>`,
-						)
-					: html`<div class="row empty">
-							<ha-icon icon=${UNKNOWN_BIN.icon}></ha-icon>
-							<span>Keine Termine</span>
-						</div>`
-			}
+			${config.layout === "line" ? this._renderLine(config) : this._renderList(config)}
 		</ha-card>`;
+	}
+
+	private _renderList(
+		config: UpcomingPickupsConfig,
+	): TemplateResult | TemplateResult[] {
+		const attributes = this.hass?.states[config.entity]?.attributes;
+		const rows = pickupRows(
+			attributes?.pickups,
+			attributes?.last_dismissed,
+			config,
+			new Date(),
+		);
+		if (!rows.length) return this._renderEmpty();
+		return rows.map(
+			(row) =>
+				html`<div class="row ${row.status}">
+					<ha-icon icon=${row.icon} style="color: ${row.color}"></ha-icon>
+					<span>${row.text}</span>
+					${row.status === "done" ? html`<ha-icon class="tick" icon="mdi:check"></ha-icon>` : nothing}
+				</div>`,
+		);
+	}
+
+	private _renderLine(config: UpcomingPickupsConfig): TemplateResult {
+		const attributes = this.hass?.states[config.entity]?.attributes;
+		const line = pickupLine(
+			attributes?.pickups,
+			attributes?.last_dismissed,
+			config,
+			new Date(),
+			languageOf(this.hass),
+		);
+		if (!line) return this._renderEmpty();
+		return html`<div class="row line ${line.status}">
+			<ha-icon icon=${line.icon} style="color: ${line.color}"></ha-icon>
+			<span class="name">${line.name}</span>
+			<span class="date">${line.text}</span>
+			${line.status === "done" ? html`<ha-icon class="tick" icon="mdi:check"></ha-icon>` : nothing}
+		</div>`;
+	}
+
+	private _renderEmpty(): TemplateResult {
+		return html`<div class="row empty">
+			<ha-icon icon=${UNKNOWN_BIN.icon}></ha-icon>
+			<span>Keine Termine</span>
+		</div>`;
 	}
 
 	static override styles = css`
@@ -180,6 +215,22 @@ export class UpcomingPickupsCard extends LitElement {
 		.done,
 		.empty {
 			color: var(--secondary-text-color);
+		}
+		.line {
+			gap: var(--ha-space-3, 12px);
+		}
+		.line:not(.due) .name {
+			font-weight: var(--ha-font-weight-medium, 500);
+		}
+		.line .date {
+			flex: none;
+			margin-left: auto;
+		}
+		.line.next .date {
+			color: var(--secondary-text-color);
+		}
+		.line .tick {
+			margin-left: 0;
 		}
 		.done ha-icon:not(.tick) {
 			opacity: 0.45;
