@@ -10,10 +10,15 @@ export interface TabConfig {
 	label: string;
 }
 
+export const POSITIONS = ["bottom", "top-right"] as const;
+export type TabBarPosition = (typeof POSITIONS)[number];
+
 export interface TabBarConfig extends LovelaceCardConfig {
 	tabs: TabConfig[];
 	/** On a subpage: the tab to highlight, written like a tab path. */
 	parent_tab?: string;
+	/** `top-right` floats over the page without reserving space. */
+	position: TabBarPosition;
 }
 
 function readTab(raw: unknown, index: number): TabConfig {
@@ -34,10 +39,14 @@ export function normalizeConfig(config: LovelaceCardConfig): TabBarConfig {
 	if (parent_tab !== undefined && typeof parent_tab !== "string") {
 		throw new Error('"parent_tab" muss ein Pfad sein');
 	}
+	const position = (config.position ?? "bottom") as TabBarPosition;
+	if (!POSITIONS.includes(position))
+		throw new Error('"position" muss bottom oder top-right sein');
 	return {
 		...config,
 		tabs: tabs.map(readTab),
 		parent_tab: parent_tab || undefined,
+		position,
 	};
 }
 
@@ -45,6 +54,7 @@ type FormField = { name: string; selector?: Record<string, unknown> };
 
 const LABELS: Record<string, string> = {
 	parent_tab: "Übergeordneter Tab",
+	position: "Position",
 	tabs: "Tabs",
 };
 
@@ -58,6 +68,18 @@ const HELPERS: Record<string, string> = {
 export const configForm = {
 	schema: [
 		{ name: "parent_tab", selector: { text: {} } },
+		{
+			name: "position",
+			selector: {
+				select: {
+					mode: "dropdown",
+					options: [
+						{ value: "bottom", label: "Unten" },
+						{ value: "top-right", label: "Oben rechts" },
+					],
+				},
+			},
+		},
 		{
 			name: "tabs",
 			selector: {

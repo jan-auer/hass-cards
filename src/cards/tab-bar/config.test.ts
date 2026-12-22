@@ -13,6 +13,20 @@ describe("normalizeConfig", () => {
 		).toThrow(/tabs/);
 	});
 
+	it("sits at the bottom unless told otherwise", () => {
+		const config = {
+			type: "custom:floating-tab-bar",
+			...FloatingTabBar.getStubConfig(),
+		};
+		expect(normalizeConfig(config).position).toBe("bottom");
+		expect(normalizeConfig({ ...config, position: "top-right" }).position).toBe(
+			"top-right",
+		);
+		expect(() => normalizeConfig({ ...config, position: "left" })).toThrow(
+			/position/,
+		);
+	});
+
 	it("accepts the card picker's stub config", () => {
 		const stub = FloatingTabBar.getStubConfig();
 		expect(

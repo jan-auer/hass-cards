@@ -118,6 +118,27 @@ describe("floating-tab-bar", () => {
 		});
 	});
 
+	it("keeps its space at the bottom, and takes none at the top right", async () => {
+		card = await mountCard();
+		const bar = () =>
+			card.shadowRoot?.querySelector("nav")?.getBoundingClientRect() as DOMRect;
+		expect(card.getBoundingClientRect().height).toBe(56);
+		expect(window.innerHeight - bar().bottom).toBeCloseTo(22, 0);
+
+		card.setConfig({
+			type: "custom:floating-tab-bar",
+			tabs: TABS,
+			position: "top-right",
+		});
+		await card.updateComplete;
+		expect(card.getBoundingClientRect().height).toBe(0);
+		expect(bar().top).toBeCloseTo(28, 0);
+		expect(document.documentElement.clientWidth - bar().right).toBeCloseTo(
+			24,
+			0,
+		);
+	});
+
 	it("does not re-render when unrelated state changes", async () => {
 		card = await mountCard();
 		const render = vi.spyOn(card, "render" as keyof FloatingTabBar & "render");

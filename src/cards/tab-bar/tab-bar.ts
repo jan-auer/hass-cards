@@ -18,6 +18,7 @@ import {
  *     card:
  *       type: custom:floating-tab-bar
  *       parent_tab: raeume   # on subpages only
+ *       position: top-right  # default: bottom
  */
 export class FloatingTabBar extends LitElement {
 	static override properties = {
@@ -68,6 +69,7 @@ export class FloatingTabBar extends LitElement {
 
 	setConfig(config: LovelaceCardConfig): void {
 		this._config = normalizeConfig(config);
+		this.toggleAttribute("top-right", this._config.position === "top-right");
 	}
 
 	getCardSize(): number {
@@ -179,6 +181,16 @@ export class FloatingTabBar extends LitElement {
       -webkit-backdrop-filter: var(--floating-tab-bar-backdrop-filter, var(--_backdrop-filter));
       backdrop-filter: var(--floating-tab-bar-backdrop-filter, var(--_backdrop-filter));
     }
+    :host([top-right]) {
+      height: 0;
+    }
+    :host([top-right]) nav {
+      top: var(--floating-tab-bar-top, calc(var(--safe-area-inset-top, 0px) + 28px));
+      right: var(--floating-tab-bar-right, calc(var(--safe-area-inset-right, 0px) + 24px));
+      bottom: auto;
+      left: auto;
+      transform: none;
+    }
     button {
       appearance: none;
       display: grid;
@@ -214,6 +226,7 @@ export class FloatingTabBar extends LitElement {
 registerCard("floating-tab-bar", FloatingTabBar, {
 	documentation: "tab-bar",
 	name: "Schwebende Tab-Leiste",
-	description: "Schwebende Tab-Leiste für die Fußzeile einer Ansicht",
+	description:
+		"Schwebende Tab-Leiste für die Fußzeile einer Ansicht, unten oder oben rechts",
 	preview: true,
 });
