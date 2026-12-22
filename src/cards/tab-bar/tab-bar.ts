@@ -10,9 +10,11 @@ import {
 	type TabBarConfig,
 	type TabConfig,
 } from "./config";
+import { lastHome, noteHome } from "./home";
 
 /**
- * Floating glass tab bar for a view's `footer`. Icons only; the active tab follows the URL.
+ * Floating glass tab bar for a view's `footer`. Icons only; the active tab follows the URL. The first tab is
+ * Home: it opens whichever bar's Home was open last on this device.
  *
  *   footer:
  *     card:
@@ -78,7 +80,7 @@ export class FloatingTabBar extends LitElement {
 
 	override connectedCallback(): void {
 		super.connectedCallback();
-		this._currentPath = location.pathname;
+		this._onLocationChanged();
 		window.addEventListener("location-changed", this._onLocationChanged);
 		window.addEventListener("popstate", this._onLocationChanged);
 		window.addEventListener("resize", this._centerOverPlaceholder);
@@ -106,10 +108,14 @@ export class FloatingTabBar extends LitElement {
 
 	private readonly _onLocationChanged = (): void => {
 		this._currentPath = location.pathname;
+		if (this._config) noteHome(this._config.tabs, this._currentPath);
 	};
 
 	private _onTabClick(tab: TabConfig): void {
-		const target = resolveTabPath(tab.path, location.pathname);
+		const isHome = tab === this._config?.tabs[0];
+		const target =
+			(isHome ? lastHome() : undefined) ??
+			resolveTabPath(tab.path, location.pathname);
 		if (target === resolveTabPath(location.pathname, location.pathname)) return;
 		fireHassAction(this, { action: "navigate", navigation_path: target });
 	}

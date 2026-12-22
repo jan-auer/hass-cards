@@ -138,6 +138,8 @@ footer:
     position: bottom # bottom | top-right (reserves no space)
 ```
 
+The first tab is Home. With several dashboards, it goes back to the start screen that was open last on this device, until the app restarts: a tablet with its own start screen returns there from the pages it shares with the phones.
+
 ### Filter
 
 Pills that show or hide whole sections of a view.
