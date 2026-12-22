@@ -11,29 +11,30 @@ import { fireHassAction } from "../../ha/actions";
 import { entitiesChanged } from "../../ha/entities";
 import { decimal, languageOf } from "../../ha/format";
 import { registerCard } from "../../ha/register";
-import { fetchStatistics, type StatisticsRow } from "../../ha/statistics";
 import { HAIRLINE, NEUTRAL_TRACK } from "../../ha/theme";
 import type { HomeAssistant, LovelaceCardConfig } from "../../ha/types";
+import { fetchHourly, type HourlyStat } from "../weather/history";
 import { configForm, type HouseClimateConfig, normalizeConfig } from "./config";
 import {
-	climateEntities,
-	type FloorClimate,
+	COMFORT,
+	degreeRange,
+	highestOverTime,
+	temperatureScale,
+} from "./scale";
+import {
 	floorClimates,
+	type HouseSensors,
+	houseSensors,
 	type RoomSensor,
 	readings,
-	roomSensors,
-} from "./rooms";
-import { degreeRange, highestOverTime, temperatureScale } from "./scale";
+} from "./sensors";
 
+const CO2_LIMIT = 1000;
+const PM25_LIMIT = 15;
 /** HA writes 5-minute statistics, so more often shows nothing new. */
 const REFRESH_MS = 5 * 60_000;
 const CHART_MS = 24 * 3_600_000;
 const REGISTRIES = ["areas", "floors", "entities", "devices"] as const;
-
-interface AirSensors {
-	co2: RoomSensor[];
-	pm25: RoomSensor[];
-}
 
 /**
  * The whole house's climate: per floor a bar from the coolest to the warmest room over the comfort range, with a
@@ -48,19 +49,21 @@ export class HouseClimateCard extends LitElement {
 	};
 
 	declare _config?: HouseClimateConfig;
-	declare _history?: Record<string, StatisticsRow[]>;
+	declare _history?: Record<string, HourlyStat[]>;
 	declare hass?: HomeAssistant;
 
-	private _air: AirSensors = { co2: [], pm25: [] };
-	private _watched: string[] = [];
+	private _sensors: HouseSensors = {
+		temperature: [],
+		humidity: [],
+		co2: [],
+		pm25: [],
+	};
+	/** The sensors whose history was requested last. */
+	private _requested = "";
 	private _timer?: ReturnType<typeof setInterval>;
 
 	static getConfigForm() {
 		return configForm;
-	}
-
-	static getStubConfig(): Partial<HouseClimateConfig> {
-		return {};
 	}
 
 	setConfig(config: LovelaceCardConfig): void {
@@ -77,8 +80,8 @@ export class HouseClimateCard extends LitElement {
 
 	override connectedCallback(): void {
 		super.connectedCallback();
-		if (this.hasUpdated) this._refresh();
-		this._timer = setInterval(() => this._refresh(), REFRESH_MS);
+		this._loadHistory();
+		this._timer = setInterval(() => this._loadHistory(), REFRESH_MS);
 	}
 
 	override disconnectedCallback(): void {
@@ -86,50 +89,41 @@ export class HouseClimateCard extends LitElement {
 		clearInterval(this._timer);
 	}
 
-	/** `hass` changes on every state change in the house; only the rooms' climate sensors and the registries matter. */
+	/** `hass` changes on every state change in the house; only the rooms' sensors and the registries matter. */
 	protected override shouldUpdate(changed: PropertyValues<this>): boolean {
-		if (changed.size === 1 && changed.has("hass")) {
-			const previous = changed.get("hass") as HomeAssistant | undefined;
-			return (
-				this._registriesChanged(previous) ||
-				entitiesChanged(previous, this.hass, this._watched)
-			);
-		}
-		return true;
-	}
-
-	protected override willUpdate(changed: PropertyValues): void {
+		if (changed.size > 1 || !changed.has("hass")) return true;
 		const previous = changed.get("hass") as HomeAssistant | undefined;
-		if (
-			changed.has("_config") ||
-			(changed.has("hass") && this._registriesChanged(previous))
-		)
-			this._refresh();
-	}
-
-	private _registriesChanged(previous: HomeAssistant | undefined): boolean {
-		return REGISTRIES.some((key) => previous?.[key] !== this.hass?.[key]);
-	}
-
-	/** Look the sensors up again and load their last 24 h. */
-	private _refresh(): void {
-		const { hass, _config: config } = this;
-		if (!hass || !config) return;
-		const excluded = config.exclude_areas;
-		this._air = {
-			co2: roomSensors(hass, "carbon_dioxide", excluded),
-			pm25: roomSensors(hass, "pm25", excluded),
-		};
-		const airEntities = [...this._air.co2, ...this._air.pm25].map(
-			(sensor) => sensor.entityId,
+		const watched = Object.values(this._sensors).flat() as RoomSensor[];
+		return (
+			REGISTRIES.some((key) => previous?.[key] !== this.hass?.[key]) ||
+			entitiesChanged(
+				previous,
+				this.hass,
+				watched.map((sensor) => sensor.entityId),
+			)
 		);
-		this._watched = [...climateEntities(hass, excluded), ...airEntities];
-		if (!airEntities.length) return;
-		fetchStatistics(hass, airEntities, {
-			start: Date.now() - CHART_MS,
-			period: "5minute",
-			types: ["mean"],
-		})
+	}
+
+	protected override willUpdate(): void {
+		if (this.hass && this._config)
+			this._sensors = houseSensors(this.hass, this._config.exclude_areas);
+	}
+
+	/** Don't wait for the timer when there are other sensors: on the first update or after a change in HA. */
+	protected override updated(): void {
+		if (this._airSensors().join() !== this._requested) this._loadHistory();
+	}
+
+	private _airSensors(): string[] {
+		const { co2, pm25 } = this._sensors;
+		return [...co2, ...pm25].map((sensor) => sensor.entityId);
+	}
+
+	private _loadHistory(): void {
+		const ids = this._airSensors();
+		this._requested = ids.join();
+		if (!this.hass || !ids.length) return;
+		fetchHourly(this.hass, ids, "5minute")
 			.then((history) => {
 				this._history = history;
 			})
@@ -153,18 +147,8 @@ export class HouseClimateCard extends LitElement {
 	override render() {
 		const { hass, _config: config } = this;
 		if (!hass || !config) return nothing;
-		const floors = floorClimates(hass, config.exclude_areas);
+		const pm25 = hass.localize?.("component.sensor.entity_component.pm25.name");
 		const tappable = config.tap_action.action !== "none";
-		const charts = [
-			this._renderAir(hass, "CO₂", this._air.co2, config.co2_limit),
-			this._renderAir(
-				hass,
-				hass.localize?.("component.sensor.entity_component.pm25.name") ||
-					"PM2,5",
-				this._air.pm25,
-				config.pm25_limit,
-			),
-		].filter((chart) => chart !== nothing);
 		return html`<ha-card
 			role=${tappable ? "button" : nothing}
 			tabindex=${tappable ? "0" : nothing}
@@ -172,35 +156,33 @@ export class HouseClimateCard extends LitElement {
 			@click=${this._tap}
 			@keydown=${this._key}
 		>
-			<div class="floors">${this._renderFloors(hass, config, floors)}</div>
-			${charts.length ? html`<div class="air">${charts}</div>` : nothing}
+			<div class="floors">${this._renderFloors(hass)}</div>
+			<div class="air">${this._renderAir(hass, "CO₂", this._sensors.co2, CO2_LIMIT)}${this._renderAir(hass, pm25 || "PM2,5", this._sensors.pm25, PM25_LIMIT)}</div>
 		</ha-card>`;
 	}
 
-	private _renderFloors(
-		hass: HomeAssistant,
-		config: HouseClimateConfig,
-		floors: readonly FloorClimate[],
-	): TemplateResult[] {
-		const { comfort_min, comfort_max, co2_limit } = config;
-		const at = temperatureScale(floors, comfort_min, comfort_max);
-		const stuffy = new Set(
-			readings(hass, this._air.co2)
-				.filter((reading) => reading.value >= co2_limit)
-				.map((reading) => reading.areaId),
+	private _renderFloors(hass: HomeAssistant): TemplateResult[] {
+		const floors = floorClimates(hass, this._sensors);
+		const at = temperatureScale(
+			floors.flatMap((floor) => floor.rooms.map((room) => room.value)),
 		);
-		return floors.map(({ name, rooms, humidity }) => {
-			const low = rooms[0].temperature;
-			const high = rooms[rooms.length - 1].temperature;
+		const stuffy = readings(hass, this._sensors.co2)
+			.filter((reading) => reading.value >= CO2_LIMIT)
+			.map((reading) => reading.area);
+		return floors.map(({ name, rooms, humidities }) => {
+			const high = rooms[0].value;
+			const low = rooms[rooms.length - 1].value;
+			const humidity =
+				humidities.reduce((sum, value) => sum + value, 0) / humidities.length;
 			return html`
 				<span class="name">${name}</span>
 				<span class="bar">
-					<i class="comfort" style="left: ${at(comfort_min).toFixed(1)}%; right: ${(100 - at(comfort_max)).toFixed(1)}%"></i>
-					<i class="range" style="--_low: ${at(low).toFixed(1)}%; --_high: ${at(high).toFixed(1)}%"></i>
-					${rooms.map((room) => html`<i class=${stuffy.has(room.areaId) ? "dot stuffy" : "dot"} style="left: ${at(room.temperature).toFixed(1)}%"></i>`)}
+					<i class="comfort" style="left: ${at(COMFORT.min)}%; right: ${100 - at(COMFORT.max)}%"></i>
+					<i class="range" style="--_low: ${at(low)}%; --_high: ${at(high)}%"></i>
+					${rooms.map(({ area, value }) => html`<i class="dot ${stuffy.includes(area) ? "stuffy" : ""}" style="left: ${at(value)}%"></i>`)}
 				</span>
 				<b>${degreeRange(low, high)}</b>
-				<span class="humidity">${humidity === undefined ? nothing : `${Math.round(humidity)} %`}</span>
+				<span class="humidity">${humidities.length ? `${Math.round(humidity)} %` : nothing}</span>
 			`;
 		});
 	}
@@ -214,10 +196,12 @@ export class HouseClimateCard extends LitElement {
 		const [highest] = readings(hass, sensors);
 		if (!highest) return nothing;
 		const end = Date.now();
+		const start = end - CHART_MS;
+		const rows = sensors.flatMap(
+			(sensor) => this._history?.[sensor.entityId] ?? [],
+		);
 		const points = [
-			...highestOverTime(
-				sensors.map((sensor) => this._history?.[sensor.entityId] ?? []),
-			),
+			...highestOverTime(rows).filter((point) => point.time >= start),
 			{ time: end, value: highest.value },
 		];
 		const unit = hass.states[highest.entityId].attributes.unit_of_measurement;
@@ -226,8 +210,8 @@ export class HouseClimateCard extends LitElement {
 				<span class="name">${name}</span>
 				<b class=${highest.value >= limit ? "over" : ""}>${decimal(highest.value, 0, languageOf(hass))} <small>${unit}</small></b>
 			</div>
-			${limitChart(points, { start: end - CHART_MS, end, limit })}
-			<div class="room">${hass.areas?.[highest.areaId]?.name}</div>
+			${limitChart(points, limit, start, end)}
+			<div class="room">${highest.area.name}</div>
 		</div>`;
 	}
 
@@ -327,6 +311,9 @@ export class HouseClimateCard extends LitElement {
 				margin-top: var(--ha-space-1, 4px);
 				padding-top: 6px;
 				border-top: 1px solid ${HAIRLINE};
+			}
+			.air:empty {
+				display: none;
 			}
 			.head {
 				display: flex;

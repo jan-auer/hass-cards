@@ -1,44 +1,33 @@
+import { render } from "lit";
 import { describe, expect, it } from "vitest";
-import { limitChartGeometry } from "./limit-chart";
+import { limitChart } from "./limit-chart";
 
-const SPAN = { start: 0, end: 100, limit: 1000 };
+function draw(values: [time: number, value: number][]) {
+	const box = document.createElement("div");
+	const points = values.map(([time, value]) => ({ time, value }));
+	render(limitChart(points, 1000, 0, 100), box);
+	return {
+		line: box.querySelector("polyline")?.getAttribute("points"),
+		limit: box.querySelector("line")?.getAttribute("y1"),
+	};
+}
 
-describe("limitChartGeometry", () => {
+describe("limitChart", () => {
 	it("keeps the limit in view while every value is below it", () => {
-		const { line, limitY } = limitChartGeometry(
-			[
-				{ time: 0, value: 500 },
-				{ time: 50, value: 750 },
-			],
-			SPAN,
-		);
-		expect(limitY).toBe(1);
-		expect(line).toEqual([
-			[0, 19],
-			[50, 10],
-		]);
+		expect(
+			draw([
+				[0, 500],
+				[50, 750],
+			]),
+		).toEqual({ line: "0.00,19.00 50.00,10.00", limit: "1" });
 	});
 
 	it("draws values above the limit above its line", () => {
-		const { line, limitY } = limitChartGeometry(
-			[
-				{ time: 0, value: 500 },
-				{ time: 100, value: 1500 },
-			],
-			SPAN,
-		);
-		expect(limitY).toBe(10);
-		expect(line[1]).toEqual([100, 1]);
-	});
-
-	it("leaves out points outside the time span", () => {
-		const { line } = limitChartGeometry(
-			[
-				{ time: -5, value: 600 },
-				{ time: 100, value: 500 },
-			],
-			SPAN,
-		);
-		expect(line).toHaveLength(1);
+		expect(
+			draw([
+				[0, 500],
+				[100, 1500],
+			]),
+		).toEqual({ line: "0.00,19.00 100.00,1.00", limit: "10" });
 	});
 });

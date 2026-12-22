@@ -1,42 +1,32 @@
 import type { ChartPoint } from "../../charts/limit-chart";
-import type { StatisticsRow } from "../../ha/statistics";
-import type { FloorClimate } from "./rooms";
+import { degrees } from "../forecast-days/scale";
+import type { HourlyStat } from "../weather/history";
 
-/** Degrees the bar shows below and above the comfort range. */
-const BELOW_COMFORT = 2;
-const ABOVE_COMFORT = 1;
+/** The comfort range, °C. */
+export const COMFORT = { min: 20, max: 24 };
 
-/** Position in % on the scale all floors share; it grows when a room is outside. */
+/** Position in % on a scale a little wider than the comfort range; it grows when a room is outside. */
 export function temperatureScale(
-	floors: readonly FloorClimate[],
-	comfortMin: number,
-	comfortMax: number,
+	temperatures: readonly number[],
 ): (temperature: number) => number {
-	const temperatures = floors.flatMap((floor) =>
-		floor.rooms.map((room) => room.temperature),
-	);
-	const low = Math.min(comfortMin - BELOW_COMFORT, ...temperatures);
-	const high = Math.max(comfortMax + ABOVE_COMFORT, ...temperatures);
+	const low = Math.min(COMFORT.min - 2, ...temperatures);
+	const high = Math.max(COMFORT.max + 1, ...temperatures);
 	return (temperature) => ((temperature - low) / (high - low)) * 100;
 }
 
-/** "21–23°", or "20°" when the rooms round to the same degree. */
+/** "21–23°", or "20°" when both round to the same degree. */
 export function degreeRange(low: number, high: number): string {
-	const [from, to] = [low, high].map((value) =>
-		String(Math.round(value)).replace("-", "−"),
-	);
-	return from === to ? `${from}°` : `${from}–${to}°`;
+	const [from, to] = [degrees(low), degrees(high)];
+	return from === to ? to : `${from.replace("°", "")}–${to}`;
 }
 
 /** The highest mean of all sensors at every step, oldest first. */
-export function highestOverTime(
-	series: readonly (readonly StatisticsRow[])[],
-): ChartPoint[] {
-	const byTime = new Map<number, number>();
-	for (const { start, mean } of series.flat())
+export function highestOverTime(rows: readonly HourlyStat[]): ChartPoint[] {
+	const highest = new Map<number, number>();
+	for (const { start, mean } of rows)
 		if (typeof mean === "number")
-			byTime.set(start, Math.max(mean, byTime.get(start) ?? mean));
-	return [...byTime]
+			highest.set(start, Math.max(mean, highest.get(start) ?? mean));
+	return [...highest]
 		.map(([time, value]) => ({ time, value }))
 		.sort((a, b) => a.time - b.time);
 }

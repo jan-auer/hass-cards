@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { HomeAssistant } from "../../ha/types";
 import { normalizeConfig } from "./config";
-import { floorClimates, readings, roomSensors } from "./rooms";
 import { degreeRange, highestOverTime, temperatureScale } from "./scale";
+import { floorClimates, houseSensors, readings } from "./sensors";
 
 const sensor = (entity_id: string, state: string, device_class: string) => ({
 	entity_id,
@@ -62,53 +62,56 @@ function house(): HomeAssistant {
 	};
 }
 
+/** Room and value, highest first. */
+const values = (list: ReturnType<typeof readings>) =>
+	list.map(({ area, value }) => [area.area_id, value]);
+
 describe("floorClimates", () => {
-	it("lists the floors with readings from the top, coolest room first", () => {
-		expect(floorClimates(house(), [])).toEqual([
-			{
-				name: "Erdgeschoß",
-				rooms: [
-					{ areaId: "bedroom", temperature: 20.4 },
-					{ areaId: "kitchen", temperature: 21.8 },
+	const floors = (excluded: string[]) =>
+		floorClimates(house(), houseSensors(house(), excluded)).map(
+			({ name, rooms, humidities }) => [name, values(rooms), humidities],
+		);
+
+	it("lists the floors with readings from the top; the garden isn't a room", () => {
+		expect(floors([])).toEqual([
+			[
+				"Erdgeschoß",
+				[
+					["kitchen", 21.8],
+					["bedroom", 20.4],
 				],
-				humidity: 45,
-			},
-			{
-				name: "Keller",
-				rooms: [{ areaId: "storage", temperature: 16.2 }],
-				humidity: undefined,
-			},
+				[50, 40],
+			],
+			["Keller", [["storage", 16.2]], []],
 		]);
 	});
 
 	it("leaves excluded rooms out, and their floor when nothing is left", () => {
-		expect(
-			floorClimates(house(), ["storage"]).map((floor) => floor.name),
-		).toEqual(["Erdgeschoß"]);
+		expect(floors(["storage"]).map(([name]) => name)).toEqual(["Erdgeschoß"]);
 	});
 });
 
-describe("roomSensors", () => {
-	it("finds the visible sensors in rooms, also through their device", () => {
+describe("houseSensors", () => {
+	it("finds the visible CO₂ sensors in rooms, also through their device", () => {
 		const hass = house();
-		const sensors = roomSensors(hass, "carbon_dioxide", []);
-		expect(readings(hass, sensors)).toEqual([
-			{ entityId: "sensor.bedroom_co2", areaId: "bedroom", value: 1373 },
-			{ entityId: "sensor.kitchen_co2", areaId: "kitchen", value: 548 },
+		const co2 = (excluded: string[]) =>
+			values(readings(hass, houseSensors(hass, excluded).co2));
+		expect(co2([])).toEqual([
+			["bedroom", 1373],
+			["kitchen", 548],
 		]);
-		expect(roomSensors(hass, "carbon_dioxide", ["bedroom"])).toHaveLength(1);
+		expect(co2(["bedroom"])).toEqual([["kitchen", 548]]);
 	});
 });
 
 describe("temperatureScale", () => {
 	it("shows a little more than the comfort range", () => {
-		const at = temperatureScale([], 20, 24);
+		const at = temperatureScale([21.8, 20.4]);
 		expect([at(18), at(25)]).toEqual([0, 100]);
 	});
 
 	it("grows to hold a room outside of it", () => {
-		const at = temperatureScale(floorClimates(house(), []), 20, 24);
-		expect(at(16.2)).toBe(0);
+		expect(temperatureScale([21.8, 16.2])(16.2)).toBe(0);
 	});
 });
 
@@ -116,6 +119,7 @@ describe("degreeRange", () => {
 	it("shows whole degrees, once when they're the same", () => {
 		expect(degreeRange(20.6, 23.2)).toBe("21–23°");
 		expect(degreeRange(20.1, 20.4)).toBe("20°");
+		expect(degreeRange(-7.6, 3)).toBe("−8–3°");
 	});
 });
 
@@ -123,15 +127,11 @@ describe("highestOverTime", () => {
 	it("follows whichever room is highest and skips gaps", () => {
 		expect(
 			highestOverTime([
-				[
-					{ start: 1, mean: 500 },
-					{ start: 2, mean: 700 },
-				],
-				[
-					{ start: 0, mean: 450 },
-					{ start: 1, mean: 900 },
-					{ start: 2, mean: null },
-				],
+				{ start: 1, mean: 500 },
+				{ start: 2, mean: 700 },
+				{ start: 0, mean: 450 },
+				{ start: 1, mean: 900 },
+				{ start: 2, mean: null },
 			]),
 		).toEqual([
 			{ time: 0, value: 450 },
@@ -142,26 +142,12 @@ describe("highestOverTime", () => {
 });
 
 describe("normalizeConfig", () => {
-	const type = "custom:house-climate-card";
-	it("needs no options", () => {
-		expect(normalizeConfig({ type })).toMatchObject({
-			exclude_areas: [],
-			comfort_min: 20,
-			comfort_max: 24,
-			co2_limit: 1000,
-			pm25_limit: 15,
-		});
-	});
-
-	it("rejects options it can't draw", () => {
-		expect(() => normalizeConfig({ type, exclude_areas: "lager" })).toThrow(
-			/exclude_areas/,
-		);
-		expect(() => normalizeConfig({ type, comfort_min: 25 })).toThrow(
-			/comfort_min/,
-		);
-		expect(() => normalizeConfig({ type, co2_limit: "viel" })).toThrow(
-			/co2_limit/,
-		);
+	it("rejects rooms that aren't a list", () => {
+		expect(() =>
+			normalizeConfig({
+				type: "custom:house-climate-card",
+				exclude_areas: "storage",
+			}),
+		).toThrow(/exclude_areas/);
 	});
 });

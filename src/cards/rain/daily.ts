@@ -1,8 +1,10 @@
-import { fetchStatistics, type StatisticsRow } from "../../ha/statistics";
 import type { HomeAssistant } from "../../ha/types";
 
-/** One daily long-term statistics row. */
-export type DailyStat = Pick<StatisticsRow, "start" | "change">;
+/** One daily long-term statistics row. HA sends `start` as epoch ms (older versions: an ISO string). */
+export interface DailyStat {
+	start: number;
+	change?: number | null;
+}
 
 export const DAYS = 14;
 
@@ -56,16 +58,24 @@ export function chartMax(bars: readonly number[]): number {
 	return Math.max(8, ...bars);
 }
 
-/** Daily change of a daily-resetting total, from `start` on. */
+/** Daily change of a daily-resetting total, from `start` on, through the documented recorder API. */
 export async function fetchDaily(
 	hass: HomeAssistant,
 	statisticId: string,
 	start: number,
 ): Promise<DailyStat[]> {
-	const result = await fetchStatistics(hass, [statisticId], {
-		start,
+	if (!hass.callWS) throw new Error("hass.callWS fehlt");
+	const result = await hass.callWS<
+		Record<string, Array<Omit<DailyStat, "start"> & { start: number | string }>>
+	>({
+		type: "recorder/statistics_during_period",
+		start_time: new Date(start).toISOString(),
+		statistic_ids: [statisticId],
 		period: "day",
 		types: ["change"],
 	});
-	return result[statisticId] ?? [];
+	return (result[statisticId] ?? []).map((row) => ({
+		...row,
+		start: typeof row.start === "number" ? row.start : Date.parse(row.start),
+	}));
 }

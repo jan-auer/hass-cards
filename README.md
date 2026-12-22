@@ -85,19 +85,15 @@ levels:
 
 ### House climate
 
-The rooms' temperatures per floor over the comfort range, with a dot per room and the average humidity. Below it, the highest CO₂ and fine dust in the house over the last 24 hours against their limits; the dot of a room above the CO₂ limit turns orange.
+The rooms' temperatures per floor over the comfort range (20–24 °C), with a dot per room and the average humidity. Below it, the highest CO₂ and fine dust in the house over the last 24 hours against their limits (1000 ppm and 15 μg/m³); the dot of a room above the CO₂ limit turns orange.
 
 ![House climate card](images/house-climate-light.png)
 
-Floors, rooms and sensors come from Home Assistant: each area's floor and its temperature and humidity sensors (area settings), and the CO₂ and PM2.5 sensors in those areas. Every option has a default.
+Floors, rooms and sensors come from Home Assistant: each area's floor and its temperature and humidity sensors (area settings), and the CO₂ and PM2.5 sensors in those areas.
 
 ```yaml
 type: custom:house-climate-card
 exclude_areas: [storage] # optional: rooms that don't count, such as unheated ones
-comfort_min: 20
-comfort_max: 24
-co2_limit: 1000
-pm25_limit: 15
 tap_action: # optional
   action: navigate
   navigation_path: /lovelace/climate

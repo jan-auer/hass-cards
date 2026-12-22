@@ -1,8 +1,12 @@
-import { fetchStatistics, type StatisticsRow } from "../../ha/statistics";
 import type { HomeAssistant } from "../../ha/types";
 
-/** One hourly long-term statistics row. */
-export type HourlyStat = Omit<StatisticsRow, "change">;
+/** One statistics row. HA sends `start` as epoch ms (older versions: an ISO string). */
+export interface HourlyStat {
+	start: number;
+	mean?: number | null;
+	min?: number | null;
+	max?: number | null;
+}
 
 /** Half (a 6-column tile) or full width. */
 export type WeatherLayout = "half" | "full";
@@ -63,16 +67,35 @@ export function rainBars(
 	return bars;
 }
 
-/** Hourly mean/min/max for the last 24 h of each statistic. */
+/** Mean/min/max for the last 24 h of each statistic, hourly unless told otherwise, through the documented recorder API. */
 export async function fetchHourly(
 	hass: HomeAssistant,
 	statisticIds: readonly string[],
+	period: "hour" | "5minute" = "hour",
 ): Promise<Record<string, HourlyStat[]>> {
+	if (!hass.callWS) throw new Error("hass.callWS fehlt");
 	const since = new Date(Date.now() - 24 * 3_600_000);
 	since.setMinutes(0, 0, 0);
-	return fetchStatistics(hass, statisticIds, {
-		start: since.getTime(),
-		period: "hour",
+	const result = await hass.callWS<
+		Record<
+			string,
+			Array<Omit<HourlyStat, "start"> & { start: number | string }>
+		>
+	>({
+		type: "recorder/statistics_during_period",
+		start_time: since.toISOString(),
+		statistic_ids: statisticIds,
+		period,
 		types: ["mean", "min", "max"],
 	});
+	return Object.fromEntries(
+		Object.entries(result).map(([id, rows]) => [
+			id,
+			rows.map((row) => ({
+				...row,
+				start:
+					typeof row.start === "number" ? row.start : Date.parse(row.start),
+			})),
+		]),
+	);
 }
