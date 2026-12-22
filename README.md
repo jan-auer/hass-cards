@@ -113,10 +113,6 @@ bins:
   - { name: Altpapier, icon: mdi:newspaper, color: "#FF453A" }
 ```
 
-With `layout: line`, one row shows only the next open pickup with its name and date.
-
-![Pickups card in one line](images/upcoming-pickups-line-light.png)
-
 ### Tab bar
 
 A floating tab bar for a view's footer.

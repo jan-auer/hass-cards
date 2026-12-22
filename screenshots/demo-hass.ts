@@ -70,13 +70,6 @@ const STATES: HassEntity[] = [
 		],
 		last_dismissed: "",
 	}),
-	entity("binary_sensor.waste_pickup_done", "off", {
-		pickups: [
-			{ bin: "Gelber Sack", date: localDate(0) },
-			{ bin: "Restmüll", date: localDate(6) },
-		],
-		last_dismissed: localDate(0),
-	}),
 ];
 
 /** Rooms per floor: [area id, name, floor, °C, % humidity]. */

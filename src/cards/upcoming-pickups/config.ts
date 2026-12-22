@@ -1,21 +1,16 @@
 import type { ActionConfig, LovelaceCardConfig } from "../../ha/types";
 
-export const LAYOUTS = ["list", "line"] as const;
-export type PickupsLayout = (typeof LAYOUTS)[number];
-
 /**
  * `upcoming-pickups-card` config after defaults. `bins` maps the entity's `pickups[].bin` to an icon and colour.
  *
  *   type: custom:upcoming-pickups-card
  *   entity: binary_sensor.muell_erinnerung
- *   layout: list   # list | line: only the next open pickup, in one row
  *   max_rows: 3
  *   bins:
  *     - { name: Restmüll, icon: mdi:trash-can-outline, color: "#8E8E93" }
  */
 export interface UpcomingPickupsConfig {
 	entity: string;
-	layout: PickupsLayout;
 	bins: Bin[];
 	max_rows: number;
 	tap_action: ActionConfig;
@@ -64,12 +59,8 @@ export function normalizeConfig(
 	const maxRows = config.max_rows === undefined ? 3 : Number(config.max_rows);
 	if (!Number.isInteger(maxRows) || maxRows < 1)
 		throw fail("`max_rows` muss eine ganze Zahl ≥ 1 sein");
-	const layout = (config.layout ?? "list") as PickupsLayout;
-	if (!LAYOUTS.includes(layout))
-		throw fail("`layout` muss list oder line sein");
 	return {
 		entity,
-		layout,
 		bins,
 		max_rows: maxRows,
 		tap_action: (config.tap_action as ActionConfig | undefined) ?? {
@@ -81,7 +72,6 @@ export function normalizeConfig(
 
 const LABELS: Record<string, string> = {
 	entity: "Müll-Erinnerung",
-	layout: "Anzeige",
 	max_rows: "Höchstens Zeilen",
 	tap_action: "Beim Tippen",
 };
@@ -93,18 +83,6 @@ export const configForm = {
 			name: "entity",
 			required: true,
 			selector: { entity: { domain: "binary_sensor" } },
-		},
-		{
-			name: "layout",
-			selector: {
-				select: {
-					mode: "dropdown",
-					options: [
-						{ value: "list", label: "Liste" },
-						{ value: "line", label: "Eine Zeile" },
-					],
-				},
-			},
 		},
 		{
 			name: "max_rows",

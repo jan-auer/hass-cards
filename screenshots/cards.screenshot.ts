@@ -170,21 +170,6 @@ const SHOTS: Shot[] = [
 		],
 	},
 	{
-		slug: "upcoming-pickups-line",
-		width: FULL_WIDTH,
-		cards: [
-			{
-				config: {
-					type: "custom:upcoming-pickups-card",
-					entity: "binary_sensor.waste_pickup_done",
-					layout: "line",
-				},
-				width: FULL_WIDTH,
-				rows: 1,
-			},
-		],
-	},
-	{
 		slug: "house-climate",
 		width: FULL_WIDTH,
 		cards: [
