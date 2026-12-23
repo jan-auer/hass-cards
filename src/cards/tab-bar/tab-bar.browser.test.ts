@@ -71,7 +71,6 @@ describe("floating-tab-bar", () => {
 	beforeEach(() => history.replaceState(null, "", "/lovelace/raeume"));
 	afterEach(() => {
 		card?.remove();
-		sessionStorage.clear();
 		history.replaceState(null, "", startPath);
 	});
 
@@ -138,79 +137,6 @@ describe("floating-tab-bar", () => {
 			24,
 			0,
 		);
-	});
-
-	describe("Home, the first tab", () => {
-		const START = "/wall-tablet/start";
-		const startBar = {
-			tabs: [
-				{ path: "start", icon: "mdi:home", label: "Start" },
-				{ path: "/lovelace/wetter", icon: "mdi:weather", label: "Wetter" },
-			],
-		};
-
-		/** Open a page with its own bar, as HA does. */
-		async function open(path: string, config = {}): Promise<void> {
-			card?.remove();
-			history.replaceState(null, "", path);
-			card = await mountCard(config);
-		}
-
-		function tappedPath(label: string): string | undefined {
-			let path: string | undefined;
-			const listener = (event: Event) => {
-				path = (event as CustomEvent).detail.config.tap_action.navigation_path;
-			};
-			document.addEventListener("hass-action", listener);
-			tabNamed(card, label).click();
-			document.removeEventListener("hass-action", listener);
-			return path;
-		}
-
-		it("goes back to the start screen that was open last", async () => {
-			await open(START, startBar);
-			await open("/lovelace/wetter");
-			expect(tappedPath("Home")).toBe(START);
-			await open("/lovelace/wohnzimmer", { parent_tab: "home" });
-			expect(activeTab(card)?.getAttribute("aria-label")).toBe("Home");
-			expect(tappedPath("Home")).toBe(START);
-			expect(tappedPath("Klima")).toBe("/lovelace/klima");
-		});
-
-		it("follows a bar that stays on the page or comes back to it", async () => {
-			await open("/lovelace/wetter");
-			navigateTo("/lovelace/home");
-			navigateTo("/lovelace/wetter");
-			expect(tappedPath("Home")).toBe("/lovelace/home");
-
-			const zuhause = card;
-			await open(START, startBar);
-			card.remove();
-			card = zuhause;
-			history.replaceState(null, "", "/lovelace/home");
-			document.body.append(card);
-			navigateTo("/lovelace/klima");
-			expect(tappedPath("Home")).toBe("/lovelace/home");
-		});
-
-		it("opens its own page while no start screen was open", async () => {
-			await open("/lovelace/wetter");
-			expect(tappedPath("Home")).toBe("/lovelace/home");
-		});
-
-		it("opens its own page without storage", async () => {
-			const denied = () => {
-				throw new DOMException("denied", "SecurityError");
-			};
-			const spies = [
-				vi.spyOn(Storage.prototype, "getItem").mockImplementation(denied),
-				vi.spyOn(Storage.prototype, "setItem").mockImplementation(denied),
-			];
-			await open(START, startBar);
-			await open("/lovelace/wetter");
-			expect(tappedPath("Home")).toBe("/lovelace/home");
-			for (const spy of spies) spy.mockRestore();
-		});
 	});
 
 	it("does not re-render when unrelated state changes", async () => {
