@@ -85,7 +85,7 @@ levels:
 
 ### House climate
 
-Per floor, a bar from the coolest to the warmest room in the forecast's colours, with green ticks around the comfort range (20–24 °C), and the average humidity: orange below 30 %, blue above 60 %. Below it, the highest CO₂ and fine dust in the house over the last 24 hours against their limits (1000 ppm and 15 μg/m³); a room above the CO₂ limit shows as an orange dot on its floor's bar.
+Per floor, a bar from the coolest to the warmest room in the forecast's colours, with green ticks around the comfort range (20–24 °C), and the average humidity: orange below 30 %, blue above 60 %. Below it, the highest current CO₂ and fine dust in the house, with the last 24 hours as a line against their limits (1000 ppm and 15 μg/m³); a room above the CO₂ limit shows as an orange dot on its floor's bar.
 
 ![House climate card](images/house-climate-light.png)
 

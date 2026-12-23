@@ -63,7 +63,10 @@ describe("upcoming-pickups-card", () => {
 
 	it("rejects an unknown layout", () => {
 		expect(() =>
-			card.setConfig({ type: "custom:upcoming-pickups-card", layout: "line" }),
+			card.setConfig({
+				type: "custom:upcoming-pickups-card",
+				layout: "diagonal",
+			}),
 		).toThrow("layout");
 	});
 });
