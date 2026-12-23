@@ -111,7 +111,10 @@ entity: binary_sensor.waste_pickup
 bins:
   - { name: Restmüll, icon: mdi:trash-can-outline, color: "#8E8E93" }
   - { name: Altpapier, icon: mdi:newspaper, color: "#FF453A" }
+layout: stacked # stacked | side-by-side (for a full-width card)
 ```
+
+![Pickups card, side by side](images/upcoming-pickups-side-by-side-light.png)
 
 ### Tab bar
 

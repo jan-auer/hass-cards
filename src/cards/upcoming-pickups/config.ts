@@ -1,11 +1,15 @@
 import type { ActionConfig, LovelaceCardConfig } from "../../ha/types";
 
+export const LAYOUTS = ["stacked", "side-by-side"] as const;
+export type PickupsLayout = (typeof LAYOUTS)[number];
+
 /**
  * `upcoming-pickups-card` config after defaults. `bins` maps the entity's `pickups[].bin` to an icon and colour.
  *
  *   type: custom:upcoming-pickups-card
  *   entity: binary_sensor.muell_erinnerung
  *   max_rows: 3
+ *   layout: stacked        # stacked | side-by-side
  *   bins:
  *     - { name: Restmüll, icon: mdi:trash-can-outline, color: "#8E8E93" }
  */
@@ -13,6 +17,7 @@ export interface UpcomingPickupsConfig {
 	entity: string;
 	bins: Bin[];
 	max_rows: number;
+	layout: PickupsLayout;
 	tap_action: ActionConfig;
 }
 
@@ -59,10 +64,14 @@ export function normalizeConfig(
 	const maxRows = config.max_rows === undefined ? 3 : Number(config.max_rows);
 	if (!Number.isInteger(maxRows) || maxRows < 1)
 		throw fail("`max_rows` muss eine ganze Zahl ≥ 1 sein");
+	const layout = (config.layout ?? "stacked") as PickupsLayout;
+	if (!LAYOUTS.includes(layout))
+		throw fail("`layout` muss stacked oder side-by-side sein");
 	return {
 		entity,
 		bins,
 		max_rows: maxRows,
+		layout,
 		tap_action: (config.tap_action as ActionConfig | undefined) ?? {
 			action: "navigate",
 			navigation_path: "#muell",
@@ -72,6 +81,7 @@ export function normalizeConfig(
 
 const LABELS: Record<string, string> = {
 	entity: "Müll-Erinnerung",
+	layout: "Anordnung",
 	max_rows: "Höchstens Zeilen",
 	tap_action: "Beim Tippen",
 };
@@ -83,6 +93,18 @@ export const configForm = {
 			name: "entity",
 			required: true,
 			selector: { entity: { domain: "binary_sensor" } },
+		},
+		{
+			name: "layout",
+			selector: {
+				select: {
+					mode: "dropdown",
+					options: [
+						{ value: "stacked", label: "Untereinander" },
+						{ value: "side-by-side", label: "Nebeneinander" },
+					],
+				},
+			},
 		},
 		{
 			name: "max_rows",

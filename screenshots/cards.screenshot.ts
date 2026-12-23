@@ -170,6 +170,20 @@ const SHOTS: Shot[] = [
 		],
 	},
 	{
+		slug: "upcoming-pickups-side-by-side",
+		width: FULL_WIDTH,
+		cards: [
+			{
+				config: {
+					type: "custom:upcoming-pickups-card",
+					entity: "binary_sensor.waste_pickup",
+					layout: "side-by-side",
+				},
+				width: FULL_WIDTH,
+			},
+		],
+	},
+	{
 		slug: "house-climate",
 		width: FULL_WIDTH,
 		cards: [

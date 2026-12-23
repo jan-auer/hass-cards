@@ -15,7 +15,7 @@ import { pickupRows } from "./pickups";
 /**
  * A waste-collection card (6×2): the next pickups as icon + "Heute"/"Morgen"/"in N Tagen",
  * spread evenly over the card. The next open one stands out; dismissed ones step back as "Rausgestellt" with a
- * tick. Re-renders at local midnight, when the day counts change without a state change.
+ * tick. `layout: side-by-side` puts them next to each other, text under the icon. Re-renders at local midnight, when the day counts change without a state change.
  */
 export class UpcomingPickupsCard extends LitElement {
 	static override properties = {
@@ -53,6 +53,8 @@ export class UpcomingPickupsCard extends LitElement {
 	}
 
 	getGridOptions() {
+		if (this._config?.layout === "side-by-side")
+			return { columns: 12, min_columns: 9 };
 		return { columns: 6, rows: 2, min_columns: 6, min_rows: 2 };
 	}
 
@@ -111,7 +113,9 @@ export class UpcomingPickupsCard extends LitElement {
 			new Date(),
 		);
 		const tappable = config.tap_action.action !== "none";
+		const sideBySide = config.layout === "side-by-side";
 		return html`<ha-card
+			class=${sideBySide ? "side-by-side" : nothing}
 			role=${tappable ? "button" : nothing}
 			tabindex=${tappable ? "0" : nothing}
 			aria-label=${tappable ? "Müllabfuhr" : nothing}
@@ -125,7 +129,7 @@ export class UpcomingPickupsCard extends LitElement {
 								html`<div class="row ${row.status}">
 									<ha-icon icon=${row.icon} style="color: ${row.color}"></ha-icon>
 									<span>${row.text}</span>
-									${row.status === "done" ? html`<ha-icon class="tick" icon="mdi:check"></ha-icon>` : nothing}
+									${row.status === "done" ? html`<ha-icon class="tick" icon=${sideBySide ? "mdi:check-circle" : "mdi:check"}></ha-icon>` : nothing}
 								</div>`,
 						)
 					: html`<div class="row empty">
@@ -188,6 +192,30 @@ export class UpcomingPickupsCard extends LitElement {
 			margin-left: auto;
 			color: var(--success-color, #34c759);
 			--mdc-icon-size: 18px;
+		}
+		.side-by-side {
+			flex-direction: row;
+			align-items: center;
+			min-height: 76px;
+			padding: 0 8px;
+		}
+		.side-by-side .row {
+			position: relative;
+			flex: 1 1 0;
+			flex-direction: column;
+			gap: 3px;
+		}
+		.side-by-side .row span {
+			max-width: 100%;
+		}
+		.side-by-side .tick {
+			position: absolute;
+			top: 12px;
+			left: calc(50% + 3px);
+			margin: 0;
+			border-radius: 50%;
+			background: var(--card-background-color);
+			--mdc-icon-size: 15px;
 		}
 	`;
 }
