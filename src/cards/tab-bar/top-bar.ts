@@ -8,9 +8,10 @@ const MARK = "floating-tab-bar-top-right";
  */
 const topBarStyles = css`
   div:not(.edit-mode):has(> hui-view-container > .${unsafeCSS(MARK)}) {
-    /* Subviews: see-through, with the back arrow and the title level with the tab bar (28 + 56 + 28 px). */
+    /* Subviews: see-through, with the back arrow and the title level with the tab bar (56 px high, 28 px from
+       the top). The page starts directly below it. */
     &:has(ha-icon-button-arrow-prev) {
-      --header-height: 112px;
+      --header-height: 84px;
       > .header {
         background: none;
         -webkit-backdrop-filter: none;
@@ -19,6 +20,7 @@ const topBarStyles = css`
       }
       .toolbar {
         border-bottom: none;
+        padding-top: 28px;
       }
       .main-title {
         margin-inline-start: 4px;

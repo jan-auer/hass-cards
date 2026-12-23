@@ -13,7 +13,7 @@ function mountPageFrame(): ShadowRoot {
     <style>
       .header { position: fixed; top: 0; width: 100%; background-color: rgb(255, 255, 255); }
       :host([scrolled]) .header { box-shadow: 0 2px 4px black; }
-      .toolbar { height: var(--header-height); display: flex; align-items: center; border-bottom: 1px solid; font-size: 20px; }
+      .toolbar { box-sizing: border-box; height: var(--header-height); display: flex; align-items: center; border-bottom: 1px solid; font-size: 20px; }
       .main-title { margin-inline-start: 24px; }
       hui-view-container { display: block; padding-top: var(--header-height); }
     </style>
@@ -93,6 +93,8 @@ describe("Home Assistant's top bar", () => {
 			middle(card.shadowRoot?.querySelector("nav")),
 			0,
 		);
+		// The page starts directly below the tab bar.
+		expect(look("hui-view-container").paddingTop).toBe("84px");
 	});
 
 	it("is hidden on main views, without leaving a gap", () => {
