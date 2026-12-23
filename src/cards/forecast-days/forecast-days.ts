@@ -1,9 +1,13 @@
 import { css, html, LitElement, nothing, type PropertyValues } from "lit";
+import {
+	temperatureBar,
+	temperatureBarStyles,
+} from "../../charts/temperature-bar";
 import { fireHassAction } from "../../ha/actions";
 import { entitiesChanged } from "../../ha/entities";
 import { languageOf, numericState } from "../../ha/format";
 import { registerCard } from "../../ha/register";
-import { NEUTRAL_TRACK, reflectDarkMode } from "../../ha/theme";
+import { reflectDarkMode } from "../../ha/theme";
 import type { HomeAssistant, LovelaceCardConfig } from "../../ha/types";
 import { weatherIcon, weatherIconStyles } from "../weather/condition";
 import { temperatureColor } from "../weather/palette";
@@ -143,7 +147,7 @@ export class ForecastDaysCard extends LitElement {
 							</span>
 							<span class="low">${degrees(row.low)}</span>
 							<span class="bar">
-								<b style="left: ${row.left.toFixed(1)}%; right: ${row.right.toFixed(1)}%; background: linear-gradient(90deg, ${temperatureColor(row.low)}, ${temperatureColor(row.high)})"></b>
+								${temperatureBar(`${row.left.toFixed(1)}%`, `${row.right.toFixed(1)}%`, [temperatureColor(row.low), temperatureColor(row.high)])}
 								${row.dot !== undefined ? html`<i class="dot" style="left: ${row.dot.toFixed(1)}%"></i>` : nothing}
 							</span>
 							<span class="high">${degrees(row.high)}</span>
@@ -156,9 +160,9 @@ export class ForecastDaysCard extends LitElement {
 
 	static override styles = [
 		weatherIconStyles,
+		temperatureBarStyles,
 		css`
 			:host {
-				--_track: ${NEUTRAL_TRACK};
 				--_rain-text: #1e88e5;
 				display: block;
 			}
@@ -209,28 +213,6 @@ export class ForecastDaysCard extends LitElement {
 			.high {
 				text-align: right;
 				font-weight: 500;
-			}
-			.bar {
-				position: relative;
-				height: 5px;
-				border-radius: 3px;
-				background: var(--_track);
-			}
-			.bar b {
-				position: absolute;
-				top: 0;
-				bottom: 0;
-				border-radius: 3px;
-			}
-			.dot {
-				position: absolute;
-				top: 50%;
-				width: 9px;
-				height: 9px;
-				margin: -4.5px 0 0 -4.5px;
-				border-radius: 50%;
-				background: var(--primary-text-color);
-				box-shadow: 0 0 0 2px var(--ha-card-background, var(--card-background-color, #fff));
 			}
 		`,
 	];

@@ -70,10 +70,10 @@ describe("house-climate-card", () => {
 	let card: HouseClimateCard;
 	afterEach(() => card?.remove());
 
-	async function mount(): Promise<ShadowRoot> {
+	async function mount(changes: HassEntity[] = []): Promise<ShadowRoot> {
 		card = document.createElement("house-climate-card") as HouseClimateCard;
 		card.setConfig({ type: "custom:house-climate-card" });
-		card.hass = mockHass();
+		card.hass = mockHass(changes);
 		document.body.append(card);
 		await vi.waitFor(() =>
 			expect(
@@ -86,15 +86,39 @@ describe("house-climate-card", () => {
 		return card.shadowRoot as ShadowRoot;
 	}
 
-	it("shows the floor's range with a dot per room, and the highest air values", async () => {
+	it("shows the floor's range with a dot for the room to air, and the highest air values", async () => {
 		const root = await mount();
 		const text = (selector: string) =>
 			root.querySelector(selector)?.textContent?.replace(/\s+/g, " ").trim();
 		expect(text(".floors")).toBe("Erdgeschoß 21–23° 43 %");
-		expect(root.querySelectorAll(".dot")).toHaveLength(2);
-		expect(root.querySelectorAll(".dot.stuffy")).toHaveLength(1);
+		expect(root.querySelectorAll(".bar b")).toHaveLength(1);
+		expect(root.querySelectorAll(".tick")).toHaveLength(2);
+		expect(
+			[...root.querySelectorAll(".dot")].map((dot) => dot.className),
+		).toEqual(["dot stuffy"]);
 		expect(text(".air")).toBe("CO₂ 1.189 ppm Schlafzimmer PM2,5 5 μg/m³ Küche");
 		expect(root.querySelectorAll(".over")).toHaveLength(1);
+	});
+
+	it("shows one dot instead of a bar when all rooms are equally warm", async () => {
+		const root = await mount([
+			sensor("sensor.kitchen_t", "20.9", "temperature", "°C"),
+			sensor("sensor.bedroom_co2", "600", "carbon_dioxide", "ppm"),
+		]);
+		expect(root.querySelector(".bar b")).toBeNull();
+		expect(root.querySelectorAll(".dot")).toHaveLength(1);
+	});
+
+	it.each([
+		["orange", "28", "rgb(255, 149, 0)"],
+		["blue", "62", "rgb(30, 136, 229)"],
+	])("shows the humidity in %s at %s %%", async (_name, percent, color) => {
+		const root = await mount([
+			sensor("sensor.kitchen_h", percent, "humidity", "%"),
+			sensor("sensor.bedroom_h", percent, "humidity", "%"),
+		]);
+		const humidity = root.querySelector(".humidity") as Element;
+		expect(getComputedStyle(humidity).color).toBe(color);
 	});
 
 	it("does not re-render when something else in the house changes", async () => {

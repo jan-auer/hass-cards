@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { HomeAssistant } from "../../ha/types";
+import { temperatureColor } from "../weather/palette";
 import { normalizeConfig } from "./config";
-import { degreeRange, highestOverTime, temperatureScale } from "./scale";
+import {
+	degreeRange,
+	highestOverTime,
+	roomColor,
+	temperatureScale,
+} from "./scale";
 import { floorClimates, houseSensors, readings } from "./sensors";
 
 const sensor = (entity_id: string, state: string, device_class: string) => ({
@@ -112,6 +118,16 @@ describe("temperatureScale", () => {
 
 	it("grows to hold a room outside of it", () => {
 		expect(temperatureScale([21.8, 16.2])(16.2)).toBe(0);
+	});
+});
+
+describe("roomColor", () => {
+	it("is green to yellow in the comfort range, blue below and orange above", () => {
+		expect(roomColor(16)).toBe(temperatureColor(-4));
+		expect(roomColor(20)).toBe(temperatureColor(12));
+		expect(roomColor(22)).toBe(temperatureColor(15));
+		expect(roomColor(24)).toBe(temperatureColor(18));
+		expect(roomColor(28)).toBe(temperatureColor(32));
 	});
 });
 

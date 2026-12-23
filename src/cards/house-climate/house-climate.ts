@@ -7,11 +7,15 @@ import {
 	type TemplateResult,
 } from "lit";
 import { limitChart, limitChartStyles } from "../../charts/limit-chart";
+import {
+	temperatureBar,
+	temperatureBarStyles,
+} from "../../charts/temperature-bar";
 import { fireHassAction } from "../../ha/actions";
 import { entitiesChanged } from "../../ha/entities";
 import { decimal, languageOf } from "../../ha/format";
 import { registerCard } from "../../ha/register";
-import { HAIRLINE, NEUTRAL_TRACK } from "../../ha/theme";
+import { HAIRLINE, reflectDarkMode } from "../../ha/theme";
 import type { HomeAssistant, LovelaceCardConfig } from "../../ha/types";
 import { fetchHourly, type HourlyStat } from "../weather/history";
 import { configForm, type HouseClimateConfig, normalizeConfig } from "./config";
@@ -19,6 +23,8 @@ import {
 	COMFORT,
 	degreeRange,
 	highestOverTime,
+	roomColor,
+	roomColors,
 	temperatureScale,
 } from "./scale";
 import {
@@ -31,15 +37,19 @@ import {
 
 const CO2_LIMIT = 1000;
 const PM25_LIMIT = 15;
+/** Percent. */
+const GOOD_HUMIDITY = { min: 30, max: 60 };
+/** Closer than this, a floor's rooms count as equal: a dot instead of a bar. */
+const EQUAL_DEGREES = 0.3;
 /** HA writes 5-minute statistics, so more often shows nothing new. */
 const REFRESH_MS = 5 * 60_000;
 const CHART_MS = 24 * 3_600_000;
 const REGISTRIES = ["areas", "floors", "entities", "devices"] as const;
 
 /**
- * The whole house's climate: per floor a bar from the coolest to the warmest room over the comfort range, with a
- * dot per room (orange: time to air) and the average humidity; below, the highest CO₂ and fine dust of the last
- * 24 h against their limits.
+ * The whole house's climate: per floor a bar in the forecast's colours from the coolest to the warmest room, between
+ * ticks at the comfort range, with an orange dot for a room to air and the average humidity; below, the highest CO₂
+ * and fine dust of the last 24 h against their limits.
  */
 export class HouseClimateCard extends LitElement {
 	static override properties = {
@@ -105,6 +115,7 @@ export class HouseClimateCard extends LitElement {
 	}
 
 	protected override willUpdate(): void {
+		reflectDarkMode(this, this.hass);
 		if (this.hass && this._config)
 			this._sensors = houseSensors(this.hass, this._config.exclude_areas);
 	}
@@ -174,15 +185,29 @@ export class HouseClimateCard extends LitElement {
 			const low = rooms[rooms.length - 1].value;
 			const humidity =
 				humidities.reduce((sum, value) => sum + value, 0) / humidities.length;
+			const humidityLevel =
+				humidity < GOOD_HUMIDITY.min
+					? "dry"
+					: humidity > GOOD_HUMIDITY.max
+						? "humid"
+						: "";
 			return html`
 				<span class="name">${name}</span>
 				<span class="bar">
-					<i class="comfort" style="left: ${at(COMFORT.min)}%; right: ${100 - at(COMFORT.max)}%"></i>
-					<i class="range" style="--_low: ${at(low)}%; --_high: ${at(high)}%"></i>
-					${rooms.map(({ area, value }) => html`<i class="dot ${stuffy.includes(area) ? "stuffy" : ""}" style="left: ${at(value)}%"></i>`)}
+					${
+						high - low < EQUAL_DEGREES
+							? html`<i class="dot single" style="left: ${at(high)}%; background: ${roomColor(high)}"></i>`
+							: temperatureBar(
+									`max(0px, ${at(low)}% - 3px)`,
+									`max(0px, ${100 - at(high)}% - 3px)`,
+									roomColors(low, high),
+								)
+					}
+					${[COMFORT.min, COMFORT.max].map((edge) => html`<i class="tick" style="left: ${at(edge)}%"></i>`)}
+					${rooms.filter(({ area }) => stuffy.includes(area)).map(({ value }) => html`<i class="dot stuffy" style="left: ${at(value)}%"></i>`)}
 				</span>
 				<b>${degreeRange(low, high)}</b>
-				<span class="humidity">${humidities.length ? `${Math.round(humidity)} %` : nothing}</span>
+				<span class="humidity ${humidityLevel}">${humidities.length ? `${Math.round(humidity)} %` : nothing}</span>
 			`;
 		});
 	}
@@ -217,10 +242,15 @@ export class HouseClimateCard extends LitElement {
 
 	static override styles = [
 		limitChartStyles,
+		temperatureBarStyles,
 		css`
 			:host {
+				--_rain-text: #1e88e5;
 				display: block;
 				height: 100%;
+			}
+			:host([dark]) {
+				--_rain-text: #4fb4ff;
 			}
 			ha-card {
 				display: flex;
@@ -264,42 +294,27 @@ export class HouseClimateCard extends LitElement {
 				font-size: 13px;
 				color: var(--secondary-text-color);
 			}
-			.bar {
-				position: relative;
-				height: 10px;
-				border-radius: 5px;
-				background: ${NEUTRAL_TRACK};
+			.dry,
+			.humid {
+				font-weight: var(--ha-font-weight-medium, 500);
+				color: var(--warning-color, #ff9500);
 			}
-			.bar i {
+			.humid {
+				color: var(--_rain-text);
+			}
+			.tick {
 				position: absolute;
-				top: 0;
-				bottom: 0;
-			}
-			.comfort {
+				top: -4px;
+				bottom: -4px;
+				width: 2px;
+				margin-left: -1px;
+				border-radius: 1px;
 				background: var(--success-color, #34c759);
-				opacity: 0.4;
 			}
-			/* Reaches 5 px past the outer rooms, so their dots sit inside its round ends */
-			.range {
-				left: calc(var(--_low) - 5px);
-				right: calc(100% - var(--_high) - 5px);
-				border-radius: 5px;
-				background: var(--accent-color);
-				opacity: 0.55;
+			.single {
+				box-shadow: none;
 			}
-			.bar .dot {
-				top: 50%;
-				bottom: auto;
-				width: 6px;
-				height: 6px;
-				transform: translate(-50%, -50%);
-				border-radius: 50%;
-				background: var(--primary-text-color);
-			}
-			.bar .stuffy {
-				z-index: 1;
-				width: 10px;
-				height: 10px;
+			.stuffy {
 				background: var(--warning-color, #ff9500);
 				box-shadow: 0 0 0 2px var(--card-background-color, #fff);
 			}
