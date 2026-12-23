@@ -133,6 +133,9 @@ footer:
     position: bottom # bottom | top-right (reserves no space)
 ```
 
+With `position: top-right` in kiosk mode, Home Assistant's top bar makes room for the tab bar: subviews keep the back
+arrow with a larger title beside it, other views hide the top bar. Outside kiosk mode it stays as it is.
+
 ### Filter
 
 Pills that show or hide whole sections of a view.

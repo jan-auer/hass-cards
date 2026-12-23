@@ -40,6 +40,8 @@ export interface HomeAssistant {
 	states: Record<string, HassEntity>;
 	/** The active theme; `darkMode` is true while HA shows the theme's dark mode. */
 	themes?: { darkMode?: boolean };
+	/** True while the app shows HA in kiosk mode, without a sidebar and most of the top bar's buttons. */
+	kioskMode?: boolean;
 	/** The user's language, e.g. `de`; `locale.language` in current HA. */
 	language?: string;
 	locale?: { language?: string };

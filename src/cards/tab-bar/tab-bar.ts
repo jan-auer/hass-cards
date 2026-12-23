@@ -10,6 +10,7 @@ import {
 	type TabBarConfig,
 	type TabConfig,
 } from "./config";
+import { adaptTopBar } from "./top-bar";
 
 /**
  * Floating glass tab bar for a view's `footer`. Icons only; the active tab follows the URL.
@@ -30,14 +31,16 @@ export class FloatingTabBar extends LitElement {
 	declare _currentPath: string;
 
 	private _hass?: HomeAssistant;
+	private _restoreTopBar?: () => void;
 
 	/**
 	 * Not reactive on purpose: the bar shows no entity state, so `hass` updates never re-render it.
-	 * Only the theme's dark mode is read, as an attribute the styles switch on.
+	 * Only the theme's dark mode (an attribute the styles switch on) and kiosk mode are read.
 	 */
 	set hass(hass: HomeAssistant | undefined) {
 		this._hass = hass;
 		reflectDarkMode(this, hass);
+		this._updateTopBar();
 	}
 
 	get hass(): HomeAssistant | undefined {
@@ -70,6 +73,7 @@ export class FloatingTabBar extends LitElement {
 	setConfig(config: LovelaceCardConfig): void {
 		this._config = normalizeConfig(config);
 		this.toggleAttribute("top-right", this._config.position === "top-right");
+		this._updateTopBar();
 	}
 
 	getCardSize(): number {
@@ -83,6 +87,7 @@ export class FloatingTabBar extends LitElement {
 		window.addEventListener("popstate", this._onLocationChanged);
 		window.addEventListener("resize", this._centerOverPlaceholder);
 		this._resizeObserver.observe(this);
+		this._updateTopBar();
 	}
 
 	override disconnectedCallback(): void {
@@ -91,6 +96,21 @@ export class FloatingTabBar extends LitElement {
 		window.removeEventListener("popstate", this._onLocationChanged);
 		window.removeEventListener("resize", this._centerOverPlaceholder);
 		this._resizeObserver.disconnect();
+		this._updateTopBar();
+	}
+
+	/** In kiosk mode, HA's top bar makes room for a tab bar at the top right. */
+	private _updateTopBar(): void {
+		const adapt =
+			this.isConnected &&
+			this._config?.position === "top-right" &&
+			this._hass?.kioskMode === true;
+		if (adapt) {
+			this._restoreTopBar ??= adaptTopBar(this);
+		} else {
+			this._restoreTopBar?.();
+			this._restoreTopBar = undefined;
+		}
 	}
 
 	/** The fixed bar follows its placeholder horizontally (matters next to HA's sidebar on desktop). */
