@@ -15,7 +15,7 @@ function mountPageFrame(): ShadowRoot {
       :host([scrolled]) .header { box-shadow: 0 2px 4px black; }
       .toolbar { box-sizing: border-box; height: var(--header-height); display: flex; align-items: center; border-bottom: 1px solid; font-size: 20px; }
       .main-title { margin-inline-start: 24px; }
-      hui-view-container { display: block; padding-top: var(--header-height); }
+      hui-view-container { display: block; padding-top: calc(var(--header-height) + var(--view-container-padding-top, 0px)); }
     </style>
     <div class="page">
       <div class="header"><div class="toolbar"></div></div>
@@ -78,10 +78,8 @@ describe("Home Assistant's top bar", () => {
 		const { page, card } = pageWithBar("top-right", true);
 		showPage(page, "subview");
 		await card.updateComplete;
-		root.host.toggleAttribute("scrolled", true);
 
 		expect(look(".header").backgroundColor).toBe("rgba(0, 0, 0, 0)");
-		expect(look(".header").boxShadow).toBe("none");
 		expect(look(".main-title").fontSize).toBe("30px");
 		expect(look(".action-items").display).toBe("none");
 
@@ -95,6 +93,35 @@ describe("Home Assistant's top bar", () => {
 		);
 		// The page starts directly below the tab bar.
 		expect(look("hui-view-container").paddingTop).toBe("84px");
+	});
+
+	it("gets its surface back behind the tab bar once a subview is scrolled", async () => {
+		const { page, card } = pageWithBar("top-right", true);
+		showPage(page, "subview");
+		await card.updateComplete;
+		root.host.toggleAttribute("scrolled", true);
+
+		expect(look(".header").backgroundColor).toBe("rgb(255, 255, 255)");
+		const tabBar = card.shadowRoot?.querySelector("nav") as HTMLElement;
+		expect(find(".header").getBoundingClientRect().bottom).toBeGreaterThan(
+			tabBar.getBoundingClientRect().bottom,
+		);
+		// The page itself doesn't move.
+		expect(look("hui-view-container").paddingTop).toBe("84px");
+	});
+
+	it("keeps its buttons free outside kiosk mode, with the tab bar below it", async () => {
+		const { page, card } = pageWithBar("top-right", false);
+		showPage(page, "subview");
+		await card.updateComplete;
+
+		expect(look(".action-items").display).toBe("block");
+		expect(look(".main-title").fontSize).toBe("20px");
+		const tabBar = card.shadowRoot?.querySelector("nav") as HTMLElement;
+		const { top, bottom } = tabBar.getBoundingClientRect();
+		expect(top).toBeGreaterThan(find(".header").getBoundingClientRect().bottom);
+		// The page starts directly below the tab bar, as in kiosk mode.
+		expect(look("hui-view-container").paddingTop).toBe(`${bottom}px`);
 	});
 
 	it("is hidden on main views, without leaving a gap", () => {

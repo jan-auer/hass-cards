@@ -31,6 +31,7 @@ export class FloatingTabBar extends LitElement {
 	declare _currentPath: string;
 
 	private _hass?: HomeAssistant;
+	private _topBarMode?: "kiosk" | "window";
 	private _restoreTopBar?: () => void;
 
 	/**
@@ -99,18 +100,20 @@ export class FloatingTabBar extends LitElement {
 		this._updateTopBar();
 	}
 
-	/** In kiosk mode, HA's top bar makes room for a tab bar at the top right. */
+	/** At the top right, the tab bar shares the space with HA's top bar. */
 	private _updateTopBar(): void {
-		const adapt =
-			this.isConnected &&
-			this._config?.position === "top-right" &&
-			this._hass?.kioskMode === true;
-		if (adapt) {
-			this._restoreTopBar ??= adaptTopBar(this);
-		} else {
-			this._restoreTopBar?.();
-			this._restoreTopBar = undefined;
-		}
+		const kiosk = this._hass?.kioskMode === true;
+		const mode =
+			this.isConnected && this._config?.position === "top-right"
+				? kiosk
+					? "kiosk"
+					: "window"
+				: undefined;
+		if (mode === this._topBarMode) return;
+		this._topBarMode = mode;
+		this.toggleAttribute("kiosk", kiosk);
+		this._restoreTopBar?.();
+		this._restoreTopBar = mode && adaptTopBar(this, mode);
 	}
 
 	/** The fixed bar follows its placeholder horizontally (matters next to HA's sidebar on desktop). */
@@ -210,6 +213,13 @@ export class FloatingTabBar extends LitElement {
       bottom: auto;
       left: auto;
       transform: none;
+    }
+    /* Outside kiosk mode HA's top bar has buttons in that corner, so the tab bar sits below it. */
+    :host([top-right]:not([kiosk])) nav {
+      top: var(
+        --floating-tab-bar-top,
+        calc(var(--safe-area-inset-top, 0px) + var(--header-height, 56px) + 28px)
+      );
     }
     button {
       appearance: none;

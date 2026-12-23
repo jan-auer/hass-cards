@@ -130,6 +130,7 @@ describe("floating-tab-bar", () => {
 			tabs: TABS,
 			position: "top-right",
 		});
+		card.hass = { ...mockHass("off"), kioskMode: true };
 		await card.updateComplete;
 		expect(card.getBoundingClientRect().height).toBe(0);
 		expect(bar().top).toBeCloseTo(28, 0);
